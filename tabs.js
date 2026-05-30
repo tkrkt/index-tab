@@ -642,13 +642,13 @@ async function setupTitleEditor() {
     const newTitle = titleInput.value || defaultTitle;
     document.title = newTitle;
 
-    // デバウンス処理：入力が止まってから300ms後に保存
+    // デバウンス処理：入力が止まってから500ms後に保存
     if (saveTitleTimeout) {
       clearTimeout(saveTitleTimeout);
     }
     saveTitleTimeout = setTimeout(async () => {
       await saveTitle(newTitle);
-    }, 300);
+    }, 500);
   };
 
   titleInput.addEventListener("compositionstart", () => {
@@ -2014,6 +2014,86 @@ function setupWheelTabSwitchOnTabList() {
   }
 }
 
+function setupArrowKeyTabSwitchOnTabList() {
+  const tabListElement = document.getElementById("tabList");
+  if (!tabListElement) return;
+
+  const shouldIgnoreKeyBecauseUi = (e) => {
+    // 設定モーダル等の操作中は奪わない
+    const settingsModal = document.getElementById("settingsModal");
+    if (settingsModal && settingsModal.classList.contains("show")) return true;
+
+    const target = e && e.target;
+    if (target && target.closest) {
+      // 入力系の上では奪わない
+      if (target.closest("input, textarea, select, button")) return true;
+      if (target.closest("#menuDropdownMenu, #colorPickerDropdownMenu")) return true;
+    }
+    return false;
+  };
+
+  const getNextTabIdFromList = (direction) => {
+    const tabItems = Array.from(tabListElement.querySelectorAll(".tab-item"));
+    if (tabItems.length === 0) return null;
+
+    const activeEl = tabListElement.querySelector(".tab-item.active-tab");
+    let targetIndex = -1;
+
+    if (activeEl) {
+      const currentIndex = tabItems.indexOf(activeEl);
+      if (currentIndex === -1) return null;
+      targetIndex = currentIndex + direction;
+    } else {
+      // アクティブタブがこのリスト内に無い場合は、方向に応じて端から入る
+      targetIndex = direction > 0 ? 0 : tabItems.length - 1;
+    }
+
+    if (targetIndex < 0 || targetIndex >= tabItems.length) return null;
+
+    const targetEl = tabItems[targetIndex];
+    const tabId =
+      targetEl && targetEl.dataset
+        ? parseInt(targetEl.dataset.tabId, 10)
+        : NaN;
+    if (!tabId) return null;
+    return tabId;
+  };
+
+  window.addEventListener(
+    "keydown",
+    async (e) => {
+      try {
+        // サイドパネル以外（Index Tabを通常タブで開いた場合）は奪わない
+        if (!cachedIsSidePanelContext) return;
+
+        if (!e || e.defaultPrevented) return;
+        if (e.isComposing) return;
+
+        // 修飾キー付きはブラウザ側ショートカット等を優先
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+
+        let direction = 0;
+        if (e.key === "ArrowLeft") direction = -1;
+        else if (e.key === "ArrowRight") direction = 1;
+        else return;
+
+        if (shouldIgnoreKeyBecauseUi(e)) return;
+        if (isUserInteracting()) return;
+
+        const tabId = getNextTabIdFromList(direction);
+        if (!tabId) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        await activateTab(tabId);
+      } catch (error) {
+        console.error("左右キーによるタブ切り替えに失敗しました:", error);
+      }
+    },
+    true
+  );
+}
+
 // 一番左にIndex Tabを作成する関数
 async function createIndexTabAtStart() {
   try {
@@ -2505,6 +2585,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   await getIsSidePanelContextCached();
   if (cachedIsSidePanelContext) {
     await ensureBoundWindowIdForSidePanel();
+
+    // サイドパネルで左右キーを拾いやすくする（入力中のフォーカスは奪わない）
+    const active = document.activeElement;
+    const isActiveEditable =
+      active &&
+      (active.matches?.("input, textarea, select") || active.isContentEditable);
+    if (!isActiveEditable) {
+      const container = document.querySelector(".container");
+      if (container && container.focus) {
+        try {
+          container.focus({ preventScroll: true });
+        } catch {
+          // Safari等: options未対応
+          try {
+            container.focus();
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
   }
 
   // 設定を事前に読み込む（ホイール動作など）
@@ -2532,6 +2633,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // サイドパネル: タブリスト上のホイール上下で前後タブへ切替
   setupWheelTabSwitchOnTabList();
+
+  // サイドパネル: Index Tabページフォーカス時、左右キーで前後タブへ切替
+  setupArrowKeyTabSwitchOnTabList();
 
   // タイトル編集機能のセットアップ
   setupTitleEditor();
