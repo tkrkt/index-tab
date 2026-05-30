@@ -162,6 +162,10 @@
     "message": "Create Index Tab at current position",
     "description": "Button to create Index Tab at current position"
   },
+  "createIndexTabAtEnd": {
+    "message": "Create Index Tab at rightmost position",
+    "description": "Button to create Index Tab at the rightmost position"
+  },
   "newIndexTabColorLabel": {
     "message": "Color for new Index Tab",
     "description": "Label for new Index Tab color setting"

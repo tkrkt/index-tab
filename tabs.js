@@ -1331,6 +1331,25 @@ async function updateIndexTabBar() {
 
       tabBar.appendChild(tabElement);
     }
+
+    const addEndTab = document.createElement("button");
+    addEndTab.type = "button";
+    addEndTab.className = "index-tab-add-end";
+    addEndTab.textContent = "+";
+
+    const addEndTitle =
+      chrome.i18n.getMessage("createIndexTabAtEnd") ||
+      "一番右にIndex Tabを作成";
+    addEndTab.title = addEndTitle;
+    addEndTab.setAttribute("aria-label", addEndTitle);
+
+    addEndTab.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const allTabs = await queryAllTabsForContext();
+      await addIndexTabAtPosition(allTabs.length);
+    });
+
+    tabBar.appendChild(addEndTab);
   } catch (error) {
     console.error("タブバーの更新に失敗しました:", error);
   } finally {

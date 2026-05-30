@@ -163,6 +163,10 @@
     "message": "現在位置にIndex Tabを作成",
     "description": "現在位置にIndex Tabを作成するボタン"
   },
+  "createIndexTabAtEnd": {
+    "message": "一番右にIndex Tabを作成",
+    "description": "一番右にIndex Tabを作成するボタン"
+  },
   "newIndexTabColorLabel": {
     "message": "新しいIndex Tabの色",
     "description": "新しいIndex Tabの色設定のラベル"
