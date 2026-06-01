@@ -708,6 +708,8 @@ function setupMenuDropdown() {
         } catch (error) {
           console.error("Failed to open side panel:", error);
         }
+      } else if (action === "settings") {
+        await openSettingsModal();
       } else if (action === "close-tab") {
         // このIndex Tabのみを閉じる
         await closeCurrentIndexTab();
@@ -807,12 +809,20 @@ async function discardCurrentIndexTabChildren() {
   }
 }
 
+async function openSettingsModal() {
+  const settingsModal = document.getElementById("settingsModal");
+  if (!settingsModal) return;
+
+  await loadSettings();
+  settingsModal.classList.add("show");
+}
+
 // 設定モーダルのセットアップ
 function setupSettingsPopup() {
-  const settingsButton = document.getElementById("settingsButton");
   const settingsModal = document.getElementById("settingsModal");
   const settingsPopup = document.getElementById("settingsPopup");
   const closeButton = document.getElementById("closeSettingsButton");
+  const settingsButton = document.getElementById("settingsButton");
   const iconClickActionSelect = document.getElementById("iconClickAction");
   const newIndexTabColorSelect = document.getElementById("newIndexTabColor");
   const tabListWheelBehaviorSelect = document.getElementById(
@@ -820,7 +830,6 @@ function setupSettingsPopup() {
   );
 
   if (
-    !settingsButton ||
     !settingsModal ||
     !settingsPopup ||
     !closeButton ||
@@ -830,13 +839,12 @@ function setupSettingsPopup() {
   )
     return;
 
-  // 設定ボタンクリックでモーダルを開く
-  settingsButton.addEventListener("click", async (e) => {
-    e.stopPropagation();
-    // 設定を読み込む
-    await loadSettings();
-    settingsModal.classList.add("show");
-  });
+  if (settingsButton) {
+    settingsButton.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      await openSettingsModal();
+    });
+  }
 
   // 閉じるボタンクリックでモーダルを閉じる
   closeButton.addEventListener("click", (e) => {
