@@ -472,13 +472,21 @@ function updateColorUI(color) {
   }
 }
 
+let lastAppliedIndexTabColor = null;
+
+function applyColorUIIfChanged(color) {
+  if (!color || color === lastAppliedIndexTabColor) return;
+  updateColorUI(color);
+  lastAppliedIndexTabColor = color;
+}
+
 // 色選択ボタンのセットアップ
 function setupColorPicker() {
   const colorButtons = document.querySelectorAll(".color-button");
 
   // 初期色を読み込んでUIを設定
   loadColor().then((savedColor) => {
-    updateColorUI(savedColor);
+    applyColorUIIfChanged(savedColor);
   });
 
   // 各ボタンにクリックイベントを設定
@@ -487,7 +495,7 @@ function setupColorPicker() {
       const color = button.dataset.color;
 
       // UIを更新
-      updateColorUI(color);
+      applyColorUIIfChanged(color);
 
       // 色を保存
       await saveColor(color);
@@ -508,7 +516,7 @@ function setupColorPickerDropdown() {
 
   // 初期色を読み込んで表示
   loadColor().then((savedColor) => {
-    updateColorUI(savedColor);
+    applyColorUIIfChanged(savedColor);
   });
 
   // イベントリスナーは一度だけ登録
@@ -541,7 +549,7 @@ function setupColorPickerDropdown() {
     const color = button.dataset.color;
 
     // UIを更新
-    updateColorUI(color);
+    applyColorUIIfChanged(color);
 
     // 色を保存
     await saveColor(color);
@@ -600,6 +608,14 @@ function updateTitleUI(title) {
   document.title = title;
 }
 
+let lastAppliedIndexTabTitle = null;
+
+function applyTitleUIIfChanged(title) {
+  if (!title || title === lastAppliedIndexTabTitle) return;
+  updateTitleUI(title);
+  lastAppliedIndexTabTitle = title;
+}
+
 // タイトルを読み込む関数
 async function loadTitle() {
   const defaultTitle = chrome.i18n.getMessage("defaultTabTitle") || "Index Tab";
@@ -625,7 +641,7 @@ async function setupTitleEditor() {
 
   // 保存されたタイトルを読み込む
   const savedTitle = await loadTitle();
-  updateTitleUI(savedTitle);
+  applyTitleUIIfChanged(savedTitle);
 
   let saveTitleTimeout = null;
 
@@ -910,6 +926,20 @@ async function loadSettings() {
   tabListWheelBehavior = wheelBehavior;
 }
 
+async function syncIndexTabUiFromTabUpdate(tab) {
+  if (!tab || typeof tab.id !== "number" || !tab.url) return;
+  if (!tab.url.startsWith(chrome.runtime.getURL("tabs.html"))) return;
+
+  const currentIndexTab = await getCurrentIndexTab();
+  if (!currentIndexTab || currentIndexTab.id !== tab.id) return;
+
+  const color = getIndexTabColorFromUrl(tab.url) || DEFAULT_COLOR;
+  const title = getIndexTabTitleFromUrl(tab.url) || getDefaultIndexTabTitle();
+
+  applyColorUIIfChanged(color);
+  applyTitleUIIfChanged(title);
+}
+
 // 現在のIndex Tabのみを閉じる
 async function closeCurrentIndexTab() {
   try {
@@ -1062,8 +1092,25 @@ async function updateIndexTabBar() {
       });
     }
 
+    let shouldShowAddStartButton = false;
+    if (!currentTab && indexTabsData.length > 0) {
+      const firstIndexTabIndex = Math.min(...indexTabsData.map((t) => t.index));
+      shouldShowAddStartButton = allTabs
+        .slice(0, firstIndexTabIndex)
+        .some(
+          (tab) =>
+            !(
+              tab.url &&
+              tab.url.startsWith(chrome.runtime.getURL("tabs.html"))
+            )
+        );
+    }
+
     // 前回の状態と比較
-    const currentState = JSON.stringify(indexTabsData);
+    const currentState = JSON.stringify({
+      indexTabsData,
+      shouldShowAddStartButton,
+    });
     if (lastIndexTabsState === currentState) {
       // 変更がない場合は何もしない
       return;
@@ -1108,35 +1155,25 @@ async function updateIndexTabBar() {
       return;
     }
 
-    // 「すでにタブはあるが、左にIndex Tabが無いためアクティブが無い」状態（サイドパネル限定）
-    // → 左端に「+のみのタブ」を追加して、先頭にIndex Tab を作れるようにする
-    if (!currentTab && !thisTab && indexTabsData.length > 0) {
-      const activeTab = await queryActiveTabForContext();
-      const firstIndexTabIndex = Math.min(...indexTabsData.map((t) => t.index));
+    // 最左のIndex Tabより左に通常タブがある場合は、常に先頭追加ボタンを表示する
+    if (shouldShowAddStartButton) {
+      const addStartTab = document.createElement("button");
+      addStartTab.type = "button";
+      addStartTab.className = "index-tab-add-start";
+      addStartTab.textContent = "+";
 
-      if (
-        activeTab &&
-        typeof activeTab.index === "number" &&
-        activeTab.index < firstIndexTabIndex
-      ) {
-        const addStartTab = document.createElement("button");
-        addStartTab.type = "button";
-        addStartTab.className = "index-tab-add-start";
-        addStartTab.textContent = "+";
+      const addStartTitle =
+        chrome.i18n.getMessage("createIndexTabAtStart") ||
+        "一番左にIndex Tabを作成";
+      addStartTab.title = addStartTitle;
+      addStartTab.setAttribute("aria-label", addStartTitle);
 
-        const addStartTitle =
-          chrome.i18n.getMessage("createIndexTabAtStart") ||
-          "一番左にIndex Tabを作成";
-        addStartTab.title = addStartTitle;
-        addStartTab.setAttribute("aria-label", addStartTitle);
+      addStartTab.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        await createIndexTabAtStart();
+      });
 
-        addStartTab.addEventListener("click", async (e) => {
-          e.stopPropagation();
-          await createIndexTabAtStart();
-        });
-
-        tabBar.appendChild(addStartTab);
-      }
+      tabBar.appendChild(addStartTab);
     }
 
     // 各Index Tabページのタブを作成
@@ -2493,6 +2530,9 @@ function setupTabListeners() {
   // タブが更新されたとき（タイトルやファビコンの変更）
   chrome.tabs.onUpdated.addListener(async (_tabId, _changeInfo, tab) => {
     if (!(await shouldHandleEventForWindow(tab.windowId))) return;
+    if (await isSidePanelContext()) {
+      await syncIndexTabUiFromTabUpdate(tab);
+    }
     scheduleUpdateTabList();
   });
 
@@ -2541,7 +2581,7 @@ function setupTabListeners() {
         setupColorPicker();
         // setupColorPickerDropdown()は初回のみ実行されるため、カラーUIの更新のみ行う
         loadColor().then((savedColor) => {
-          updateColorUI(savedColor);
+          applyColorUIIfChanged(savedColor);
         });
         setupTitleEditor();
         scheduleUpdateIndexTabBar();
