@@ -481,7 +481,12 @@ function applyColorUIIfChanged(color) {
 }
 
 // 色選択ボタンのセットアップ
+let colorPickerInitialized = false;
+
 function setupColorPicker() {
+  if (colorPickerInitialized) return;
+  colorPickerInitialized = true;
+
   const colorButtons = document.querySelectorAll(".color-button");
 
   // 初期色を読み込んでUIを設定
@@ -634,10 +639,15 @@ async function loadTitle() {
 }
 
 // ページタイトルの編集機能をセットアップ
+let titleEditorInitialized = false;
+
 async function setupTitleEditor() {
+  if (titleEditorInitialized) return;
+
   const titleInput = document.getElementById("pageTitle");
 
   if (!titleInput) return;
+  titleEditorInitialized = true;
 
   // 保存されたタイトルを読み込む
   const savedTitle = await loadTitle();
@@ -915,7 +925,7 @@ async function loadSettings() {
     "newIndexTabColor",
     TAB_LIST_WHEEL_BEHAVIOR_KEY,
   ]);
-  const action = result.iconClickAction || "createTab"; // デフォルトはタブ作成
+  const action = result.iconClickAction || "openSidePanel"; // デフォルトはサイドパネルを開く
   const color = result.newIndexTabColor || "rotate"; // デフォルトは順番に変える
   const wheelBehavior = result[TAB_LIST_WHEEL_BEHAVIOR_KEY] || TAB_LIST_WHEEL_BEHAVIOR_DEFAULT;
 
@@ -2578,12 +2588,12 @@ function setupTabListeners() {
       if (lastIndexTabId !== currentIndexTabId) {
         lastIndexTabId = currentIndexTabId;
         // カラー、タイトル、Index Tabバーも更新
-        setupColorPicker();
-        // setupColorPickerDropdown()は初回のみ実行されるため、カラーUIの更新のみ行う
         loadColor().then((savedColor) => {
           applyColorUIIfChanged(savedColor);
         });
-        setupTitleEditor();
+        loadTitle().then((savedTitle) => {
+          applyTitleUIIfChanged(savedTitle);
+        });
         scheduleUpdateIndexTabBar();
       }
       // アクティブタブのハイライト表示のため、常にタブリストは更新

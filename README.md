@@ -36,3 +36,11 @@ Index Tabは、ブラウザのタブをゆるく整理・管理できるChrome�
 - ドラッグ&ドロップで並び替え - D&Dでタブの並び替え、インデックス間の移動
 - インデックスタブグループ操作 - 配下のタブをまとめて並び替え
 
+## Development / 開発
+
+Tests require Node.js 20 or later and use Node's built-in test runner; no package installation is needed.
+
+```sh
+npm test
+```
+

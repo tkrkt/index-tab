@@ -164,7 +164,7 @@ async function goToRightIndexTab() {
 // 設定に基づいてパネルの動作を更新
 async function updatePanelBehavior() {
   const result = await chrome.storage.local.get('iconClickAction');
-  const action = result.iconClickAction || 'createTab';
+  const action = result.iconClickAction || 'openSidePanel';
 
   // sidePanel API は未対応ブラウザがある（Vivaldi等）ためガード
   if (!chrome.sidePanel || !chrome.sidePanel.setPanelBehavior) {
