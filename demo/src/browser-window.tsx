@@ -127,7 +127,7 @@ type BrowserAnimation = {
   cursorClick?: number;
   tabWidth?: number;
   lastTabWidth?: number;
-  listDrag?: { tabId: string; offsetY: number };
+  listDrag?: { tabId: string; x: number; y: number; targetIndexId?: string };
 };
 
 const IndexPage = ({ scene, compact = false, animation }: { scene: StoryScene; compact?: boolean; animation?: BrowserAnimation }) => {
@@ -142,6 +142,7 @@ const IndexPage = ({ scene, compact = false, animation }: { scene: StoryScene; c
         {indexes.map((tab) => {
           if (tab.kind !== "index") return null;
           const active = tab.id === selected.id;
+          const dropTarget = compact && animation?.listDrag?.targetIndexId === tab.id;
           const drag = animation?.indexDrag;
           const previousIndexes = drag?.from.filter((item) => item.kind === "index");
           const oldIndex = previousIndexes?.findIndex((item) => item.id === tab.id) ?? -1;
@@ -153,7 +154,7 @@ const IndexPage = ({ scene, compact = false, animation }: { scene: StoryScene; c
               display: "flex", alignItems: "center", gap: compact ? 6 : 12,
               minWidth: 0, padding: compact ? "0 9px" : "0 20px",
               width: !compact && animation ? INDEX_TAB_WIDTH : undefined, boxSizing: "border-box", flexShrink: 0,
-              background: active ? "#fff" : "transparent", borderRight: "1px solid #e4e6e8",
+              background: dropTarget ? `${tab.color}55` : active ? "#fff" : "transparent", borderRight: "1px solid #e4e6e8",
               transform: drag ? `translate(${dragX}px, ${dragY}px)` : scene.dragging && active ? "translateY(-9px)" : undefined,
               boxShadow: (scene.dragging || drag) && active ? "0 5px 16px #00000018" : undefined,
               position: "relative", zIndex: active && drag ? 2 : undefined,
@@ -188,9 +189,9 @@ const IndexPage = ({ scene, compact = false, animation }: { scene: StoryScene; c
             );
           })()}
           {children.map((tab) => {
-            const dragOffset = compact && animation?.listDrag?.tabId === tab.id ? animation.listDrag.offsetY : 0;
+            const dragging = compact && animation?.listDrag?.tabId === tab.id;
             return (
-              <div key={tab.id} style={{ height: compact ? 48 : 54, flexShrink: 0, display: "flex", alignItems: "center", gap: 18, padding: "0 20px", border: `1px solid ${compact && animation && tab.id === scene.activeTab ? selected.color : "#e6e9eb"}`, background: compact && animation && tab.id === scene.activeTab ? `linear-gradient(${selected.color}18, ${selected.color}18), #fff` : undefined, borderRadius: 9, boxSizing: "border-box", opacity: animation?.listProgress ?? 1, transform: `translateY(${(1 - (animation?.listProgress ?? 1)) * 12 - dragOffset}px)`, position: dragOffset ? "relative" : undefined, zIndex: dragOffset ? 2 : undefined, boxShadow: dragOffset ? "0 5px 16px #00000030" : undefined }}>
+              <div key={tab.id} style={{ height: compact ? 48 : 54, flexShrink: 0, display: "flex", alignItems: "center", gap: 18, padding: "0 20px", border: `1px solid ${compact && animation && tab.id === scene.activeTab ? selected.color : "#e6e9eb"}`, background: compact && animation && tab.id === scene.activeTab ? `linear-gradient(${selected.color}18, ${selected.color}18), #fff` : undefined, borderRadius: 9, boxSizing: "border-box", opacity: dragging ? 0.4 : animation?.listProgress ?? 1, transform: `translateY(${(1 - (animation?.listProgress ?? 1)) * 12}px)` }}>
                 <div style={{ width: 18, height: 18, borderRadius: 5, background: "#c9ced3", flexShrink: 0 }} />
                 <Bar width={tab.kind === "tab" ? `${tab.line}%` : 0} height={10} />
               </div>
@@ -270,6 +271,7 @@ export const BrowserWindow = ({ scene, animation }: { scene: StoryScene; animati
             <div style={{ width: 13, height: 13, borderRadius: "50%", border: "2px solid #aeb5ba" }} />
             <Bar width={200} height={9} />
           </div>
+          <IndexIcon color="#4285f4" size={28} />
           <Icon><circle cx="12" cy="5" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="12" cy="19" r="1" /></Icon>
         </div>
         <div style={{ display: "flex", flex: 1, minHeight: 0, borderRadius: animation?.indexDrag ? "0 0 20px 20px" : undefined, overflow: animation?.indexDrag ? "hidden" : undefined }}>
@@ -295,6 +297,12 @@ export const BrowserWindow = ({ scene, animation }: { scene: StoryScene; animati
             <div key={tab.id} style={{ position: "absolute", left: startX + (endX - startX) * progress, top: 26 + (350 + index * 62 - 26) * progress, width: 10, height: 10, borderRadius: "50%", background: selected.color, opacity: Math.sin(Math.PI * progress), zIndex: 4 }} />
           );
         })
+      )}
+      {animation?.listDrag && (
+        <div style={{ position: "absolute", left: animation.listDrag.x + 14, top: animation.listDrag.y + 14, width: 200, height: 48, display: "flex", alignItems: "center", gap: 14, padding: "0 16px", boxSizing: "border-box", border: "1px solid #9dbef6", borderRadius: 9, background: "#f4f8ff", boxShadow: "0 5px 16px #0003", zIndex: 4 }}>
+          <div style={{ width: 18, height: 18, borderRadius: 5, background: "#c9ced3", flexShrink: 0 }} />
+          <Bar width={112} height={10} />
+        </div>
       )}
       {animation?.cursor ? (
         <div style={{ opacity: animation.cursor.opacity ?? 1 }}>

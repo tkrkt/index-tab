@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getChildren, moveGroupBefore, moveTabBefore, scenes } from "../src/storyboard-data.mjs";
 import { durationInFrames, FPS, timeline } from "../src/timeline.mjs";
-import { getBoundaryDrag, getCreationPreview, getSidePanelEnding, getSidePanelState, getWorkCamera, getWorkCut, getWorkFaceOpacity, workCutStarts, workTabAreaWidth, workTabEnd } from "../src/animation-data.mjs";
+import { extensionIconPosition, getBoundaryDrag, getCreationPreview, getSidePanelEnding, getSidePanelOpening, getSidePanelState, getWorkCamera, getWorkCut, getWorkFaceOpacity, workCutStarts, workTabAreaWidth, workTabEnd } from "../src/animation-data.mjs";
 
 const scene = (id) => {
   const result = scenes.find((item) => item.id === id);
@@ -104,11 +104,28 @@ test("side panel follows the active browser tab and the selected list item", () 
   assert.deepEqual(getSidePanelState(1.7, tabs), { activeTab: "tab-1", indexTab: "blue" });
   assert.deepEqual(getSidePanelState(3.1, tabs), { activeTab: "tab-3", indexTab: "blue" });
   assert.ok(getChildren(tabs, "blue").some((tab) => tab.id === getSidePanelState(3.1, tabs).activeTab));
-  assert.deepEqual(getSidePanelEnding(3.8), { dragOffset: 0, logoOpacity: 0 });
-  assert.ok(getSidePanelEnding(4.05).dragOffset > 0);
-  assert.equal(getSidePanelEnding(4.05).logoOpacity, 0);
-  assert.ok(getSidePanelEnding(4.3).dragOffset > 0);
-  assert.ok(getSidePanelEnding(4.3).logoOpacity > 0);
+  assert.deepEqual(getSidePanelEnding(3.55), { dragProgress: 0, dropped: false, logoOpacity: 0 });
+  assert.ok(getSidePanelEnding(4.05).dragProgress > 0);
+  assert.equal(getSidePanelEnding(4.05).dropped, false);
+  assert.equal(getSidePanelEnding(4.35).dropped, true);
+  assert.equal(getSidePanelEnding(4.65).logoOpacity, 0);
+  const after = moveTabBefore(tabs, "tab-3", "yellow");
+  assert.deepEqual(getSidePanelState(4.35, after), { activeTab: "tab-3", indexTab: "red" });
+  assert.equal(getChildren(after, "red").at(-1).id, "tab-3");
+  assert.ok(!getChildren(after, "blue").some((tab) => tab.id === "tab-3"));
+});
+
+test("the side panel opens only after the extension icon is clicked", () => {
+  const before = getSidePanelOpening(0.75);
+  assert.deepEqual({ x: before.x, y: before.y }, extensionIconPosition);
+  assert.equal(before.panelProgress, 0);
+  assert.equal(before.click, 0);
+  const clicked = getSidePanelOpening(0.8);
+  assert.equal(clicked.click, 1);
+  assert.equal(clicked.panelProgress, 0);
+  assert.ok(getSidePanelOpening(1).panelProgress > 0);
+  assert.equal(getSidePanelOpening(1.55).panelProgress, 1);
+  assert.equal(getSidePanelOpening(5.5).sceneTime, 5.5);
 });
 
 test("moving an Index Tab group preserves its children and their order", () => {

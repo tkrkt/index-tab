@@ -13,6 +13,7 @@ const ease = (time, start, end) => {
 export const workCutStarts = [0, 1.5, 2.7, 3.6, 4.3];
 export const workTabAreaWidth = 1334;
 export const workTabEnd = 96 + workTabAreaWidth;
+export const extensionIconPosition = { x: 1388, y: 99 };
 
 /** @param {number} time */
 export function getWorkCut(time) {
@@ -58,8 +59,22 @@ export function getCreationPreview(time, targetTab) {
 /** @param {number} time */
 export function getSidePanelEnding(time) {
   return {
-    dragOffset: 40 * ease(time, 3.8, 4.35),
-    logoOpacity: ease(time, 4.05, 4.85),
+    dragProgress: ease(time, 3.55, 4.35),
+    dropped: time >= 4.35,
+    logoOpacity: ease(time, 4.65, 5.3),
+  };
+}
+
+/** @param {number} time */
+export function getSidePanelOpening(time) {
+  const toIcon = ease(time, 0.1, 0.75);
+  return {
+    x: 535 + (extensionIconPosition.x - 535) * toIcon,
+    y: 190 + (extensionIconPosition.y - 190) * toIcon,
+    opacity: ease(time, 0, 0.2),
+    click: time >= 0.8 ? 1 - ease(time, 0.8, 1.1) : 0,
+    panelProgress: ease(time, 0.8, 1.55),
+    sceneTime: Math.max(0, (time - 1) * 5.5 / 4.5),
   };
 }
 

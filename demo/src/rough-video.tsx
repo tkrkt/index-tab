@@ -1,8 +1,8 @@
 import { AbsoluteFill, Easing, interpolate, useCurrentFrame } from "remotion";
 import { BrowserWindow, IndexIcon } from "./browser-window";
-import { getChildren, scenes } from "./storyboard-data.mjs";
+import { getChildren, moveTabBefore, scenes } from "./storyboard-data.mjs";
 import { FPS, timeline } from "./timeline.mjs";
-import { getBoundaryDrag, getCreationPreview, getSidePanelEnding, getSidePanelState, getWorkCamera, getWorkCut, getWorkFaceOpacity, workTabEnd } from "./animation-data.mjs";
+import { getBoundaryDrag, getCreationPreview, getSidePanelEnding, getSidePanelOpening, getSidePanelState, getWorkCamera, getWorkCut, getWorkFaceOpacity, workTabEnd } from "./animation-data.mjs";
 import type { StoryScene } from "./storyboard-data.mjs";
 
 const scene = (id: string): StoryScene => {
@@ -76,7 +76,7 @@ export const RoughVideo = ({ startFrame = 0 }: { startFrame?: number }) => {
   let cursorClick: number | undefined;
   let tabWidth: number | undefined;
   let lastTabWidth: number | undefined;
-  let listDrag: { tabId: string; offsetY: number } | undefined;
+  let listDrag: { tabId: string; x: number; y: number; targetIndexId?: string } | undefined;
 
   if (segment.id === "CrowdedTabs") {
     const cut = getWorkCut(time);
@@ -145,21 +145,28 @@ export const RoughVideo = ({ startFrame = 0 }: { startFrame?: number }) => {
     const toBar = ease(time, 0, 0.7);
     cursor = { x: mix(mix(731, 725, toBar), 535, progress), y: mix(35, 190, toBar) - 12 * Math.sin(Math.PI * progress), opacity: 1 - ease(time, 2.8, 3.2) };
   } else if (segment.id === "SidePanel") {
-    const state = getSidePanelState(time, moved.tabs);
-    current = { ...moved, ...state, sidePanel: true, bracket: false, dragging: false };
-    panelWidth = 440 * ease(time, 0.2, 1);
+    const opening = getSidePanelOpening(time);
+    const panelTime = opening.sceneTime;
+    const ending = getSidePanelEnding(panelTime);
+    const tabs = ending.dropped ? moveTabBefore(moved.tabs, "tab-3", "yellow") : moved.tabs;
+    const state = getSidePanelState(panelTime, tabs);
+    current = { ...moved, tabs, ...state, sidePanel: true, bracket: false, dragging: false };
+    panelWidth = 440 * opening.panelProgress;
     contentVariant = state.activeTab === "tab-3" ? 1 : 0;
-    const toBrowserTab = ease(time, 0.8, 1.7);
-    const toSideRow = ease(time, 2, 3.1);
-    const { dragOffset } = getSidePanelEnding(time);
-    listDrag = { tabId: "tab-3", offsetY: dragOffset };
+    const toBrowserTab = ease(panelTime, 0.8, 1.7);
+    const toSideRow = ease(panelTime, 2, 3.1);
+    const dragX = mix(190, 155, ending.dragProgress);
+    const dragY = mix(420, 170, ending.dragProgress);
+    if (ending.dragProgress > 0 && !ending.dropped) {
+      listDrag = { tabId: "tab-3", x: dragX, y: dragY, targetIndexId: ending.dragProgress > 0.75 ? "red" : undefined };
+    }
     cursor = {
-      x: mix(mix(535, 166, toBrowserTab), 190, toSideRow),
-      y: mix(mix(190, 35, toBrowserTab), 420, toSideRow) - dragOffset,
-      opacity: ease(time, 0.6, 0.8) * (1 - ease(time, 4.35, 4.8)),
+      x: panelTime >= 3.55 ? dragX : mix(mix(opening.x, 166, toBrowserTab), 190, toSideRow),
+      y: panelTime >= 3.55 ? dragY : mix(mix(opening.y, 35, toBrowserTab), 420, toSideRow),
+      opacity: opening.opacity * (1 - ease(panelTime, 4.5, 5)),
     };
-    cursorClick = time >= 1.7 && time < 2 ? 1 - ease(time, 1.7, 2) :
-      time >= 3.1 && time < 3.4 ? 1 - ease(time, 3.1, 3.4) : 0;
+    cursorClick = opening.click || (panelTime >= 1.7 && panelTime < 2 ? 1 - ease(panelTime, 1.7, 2) :
+      panelTime >= 3.1 && panelTime < 3.4 ? 1 - ease(panelTime, 3.1, 3.4) : 0);
   }
 
   if (segment.id === "EndCard") {
@@ -170,7 +177,7 @@ export const RoughVideo = ({ startFrame = 0 }: { startFrame?: number }) => {
     );
   }
 
-  const logoOpacity = segment.id === "SidePanel" ? getSidePanelEnding(time).logoOpacity : 0;
+  const logoOpacity = segment.id === "SidePanel" ? getSidePanelEnding(getSidePanelOpening(time).sceneTime).logoOpacity : 0;
   return (
     <AbsoluteFill style={{ background: "#f7f7f5" }}>
       <div style={{
