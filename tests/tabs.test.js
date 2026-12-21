@@ -11,14 +11,44 @@ const tabsScript = fs.readFileSync(
 
 function createElement(dataset = {}) {
   const listeners = new Map();
+  const classes = new Set();
+  const children = [];
   return {
     dataset,
     value: "",
     style: {},
-    classList: {
-      add() {},
-      remove() {},
+    children,
+    set className(value) {
+      classes.clear();
+      value.split(/\s+/).filter(Boolean).forEach((name) => classes.add(name));
     },
+    get className() {
+      return [...classes].join(" ");
+    },
+    set innerHTML(value) {
+      children.length = 0;
+    },
+    classList: {
+      add(...names) { names.forEach((name) => classes.add(name)); },
+      remove(...names) { names.forEach((name) => classes.delete(name)); },
+      contains(name) { return classes.has(name); },
+      toggle(name, force) {
+        if (force ?? !classes.has(name)) classes.add(name);
+        else classes.delete(name);
+      },
+    },
+    appendChild(child) { children.push(child); },
+    setAttribute() {},
+    querySelectorAll(selector) {
+      if (selector === ".tab-item") {
+        return children.filter((child) => child.classList.contains("tab-item"));
+      }
+      if (selector === "button") return children;
+      return [];
+    },
+    contains(child) { return children.includes(child); },
+    focus() {},
+    getBoundingClientRect() { return { top: 0, bottom: 100, height: 100, width: 100 }; },
     addEventListener(type, listener) {
       const registered = listeners.get(type) || [];
       registered.push(listener);
@@ -31,6 +61,8 @@ function createElement(dataset = {}) {
 function loadTabsScript({ currentTab = null, tabs = [] } = {}) {
   const elementsBySelector = new Map();
   const elementsById = new Map();
+  const messages = [];
+  const documentListeners = new Map();
   const document = {
     activeElement: null,
     title: "",
@@ -38,7 +70,11 @@ function loadTabsScript({ currentTab = null, tabs = [] } = {}) {
     head: {
       appendChild() {},
     },
-    addEventListener() {},
+    addEventListener(type, listener) {
+      const listeners = documentListeners.get(type) || [];
+      listeners.push(listener);
+      documentListeners.set(type, listeners);
+    },
     createElement() {
       return createElement();
     },
@@ -62,6 +98,9 @@ function loadTabsScript({ currentTab = null, tabs = [] } = {}) {
       getURL(path = "") {
         return `chrome-extension://test/${path}`;
       },
+      async sendMessage(message) {
+        messages.push(message);
+      },
     },
     storage: {
       local: {
@@ -84,23 +123,44 @@ function loadTabsScript({ currentTab = null, tabs = [] } = {}) {
     clearTimeout,
     console,
     document,
+    history: {
+      replaceState(_state, _title, url) {
+        context.window.location.href = url;
+      },
+    },
     setTimeout,
     URL,
-    window: { location: { href: "chrome-extension://test/tabs.html" } },
+    window: {
+      location: { href: "chrome-extension://test/tabs.html" },
+      innerWidth: 800,
+      innerHeight: 600,
+      addEventListener() {},
+    },
   });
 
   vm.runInContext(tabsScript, context, { filename: "tabs.js" });
 
   return {
     context,
+    chrome,
     document,
+    documentListeners,
     elementsById,
     elementsBySelector,
+    messages,
     run(source) {
       return vm.runInContext(source, context);
     },
   };
 }
+
+test("notifies the background after changing the Index Tab URL", () => {
+  const { context, messages, run } = loadTabsScript();
+  run('replaceIndexTabUrlParamsInPlace({ t: "Updated" })');
+  assert.equal(new URL(context.window.location.href).searchParams.get("t"), "Updated");
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].type, "index-tab-url-updated");
+});
 
 test("color picker setup does not register duplicate click handlers", async () => {
   const colorButton = createElement({ color: "#4285f4" });
@@ -146,4 +206,314 @@ test("right tab list ends before the next extension page", async () => {
     Array.from(result, (tab) => tab.id),
     [2, 3]
   );
+});
+
+function createTabListFixture() {
+  const indexTab = { id: 1, index: 0, url: "chrome-extension://test/tabs.html" };
+  const tabs = [
+    indexTab,
+    ...[2, 3, 4, 5].map((id, index) => ({
+      id, index: index + 1, url: `https://example.com/${id}`,
+    })),
+    { id: 6, index: 5, url: "chrome-extension://test/tabs.html" },
+    { id: 7, index: 6, url: "https://example.com/7" },
+    { id: 8, index: 7, url: "chrome-extension://test/tabs.html" },
+  ];
+  const fixture = loadTabsScript({ currentTab: indexTab, tabs });
+  const tabList = createElement();
+  fixture.elementsById.set("tabList", tabList);
+  fixture.chrome.tabs.update = async () => {};
+  fixture.chrome.tabs.move = async (id, { index }) => {
+    const from = tabs.findIndex((tab) => tab.id === id);
+    const [tab] = tabs.splice(from, 1);
+    tabs.splice(index, 0, tab);
+    tabs.forEach((item, position) => { item.index = position; });
+  };
+  const render = () => {
+    fixture.context.visibleTabs = tabs.filter((tab) => [2, 3, 4, 5].includes(tab.id));
+    fixture.run("displayTabs(visibleTabs)");
+  };
+  const item = (id) => tabList.children.find((child) => Number(child.dataset.tabId) === id);
+  const click = (id, shiftKey = false) => item(id).listeners.get("click")[0]({
+    shiftKey, target: { closest: () => null }, preventDefault() {},
+  });
+  const drag = (id) => {
+    const transfer = { setData() {}, effectAllowed: "" };
+    item(id).listeners.get("dragstart")[0]({
+      target: { closest: () => null }, dataTransfer: transfer,
+    });
+  };
+  return { ...fixture, tabs, tabList, render, item, click, drag };
+}
+
+function createContextMenuFixture() {
+  const indexTab = { id: 1, index: 0, windowId: 7, url: "chrome-extension://test/tabs.html" };
+  const targetTab = { id: 2, index: 3, windowId: 7, pinned: true, url: "https://example.com" };
+  const fixture = loadTabsScript({ currentTab: indexTab, tabs: [indexTab, targetTab] });
+  const tabList = createElement();
+  const item = createElement({ tabId: "2" });
+  item.className = "tab-item";
+  item.closest = (selector) => selector === ".tab-item" ? item : null;
+  tabList.appendChild(item);
+  const menu = createElement();
+  menu.hidden = true;
+  const specs = [
+    ["tab", "new-tab"], ["tab", "add-index"], ["tab", "reload"],
+    ["tab", "duplicate"], ["tab", "close"], ["blank", "new-tab"],
+    ["blank", "restore"],
+  ];
+  const buttons = specs.map(([context, action]) => {
+    const button = createElement({ context, action });
+    button.closest = () => button;
+    menu.appendChild(button);
+    return button;
+  });
+  fixture.elementsById.set("tabList", tabList);
+  fixture.elementsById.set("tabContextMenu", menu);
+  fixture.chrome.sessions = { async getRecentlyClosed() { return []; } };
+  fixture.run("setupTabContextMenu()");
+  const open = (target, y = 150) => {
+    const event = {
+      target, clientX: 790, clientY: y, prevented: false,
+      preventDefault() { this.prevented = true; },
+    };
+    fixture.documentListeners.get("contextmenu")[0](event);
+    return event;
+  };
+  const click = (context, action) => menu.listeners.get("click")[0]({
+    target: buttons.find((button) => button.dataset.context === context && button.dataset.action === action),
+  });
+  return { ...fixture, tabList, item, menu, buttons, open, click };
+}
+
+test("tab context menu performs actions on the current target in its window", async () => {
+  const f = createContextMenuFixture();
+  const calls = [];
+  f.chrome.tabs.create = async (options) => { calls.push(["create", { ...options }]); };
+  f.chrome.tabs.get = async () => ({ id: 2, index: 4, windowId: 7, pinned: true });
+  f.chrome.tabs.reload = async (id) => { calls.push(["reload", id]); };
+  f.chrome.tabs.duplicate = async (id) => { calls.push(["duplicate", id]); };
+  f.chrome.tabs.remove = async (id) => { calls.push(["remove", id]); };
+  f.context.calls = calls;
+  f.run("addIndexTabAtPosition = async (...args) => calls.push(['index', ...args])");
+
+  assert.equal(f.open(f.item).prevented, true);
+  assert.equal(f.menu.style.left, "700px");
+  assert.equal(f.buttons.filter((button) => !button.hidden).length, 5);
+  await f.click("tab", "new-tab");
+  for (const action of ["add-index", "reload", "duplicate", "close"]) {
+    f.open(f.item);
+    await f.click("tab", action);
+  }
+  assert.deepEqual(calls.map((call) => Array.from(call)), [
+    ["create", { index: 4, windowId: 7, active: true }],
+    ["index", 4, 7, true],
+    ["reload", 2], ["duplicate", 2], ["remove", 2],
+  ]);
+});
+
+test("context menu respects the setting and only opens in lower blank space", () => {
+  const f = createContextMenuFixture();
+  assert.equal(f.open(f.tabList, 50).prevented, false);
+  assert.equal(f.open(f.tabList, 150).prevented, true);
+  assert.equal(f.buttons.filter((button) => !button.hidden).length, 2);
+  f.run('customContextMenu = "disabled"');
+  assert.equal(f.open(f.item).prevented, false);
+  assert.equal(f.menu.hidden, true);
+});
+
+test("blank menu restores the latest closed tab and ignores stale session results", async () => {
+  const f = createContextMenuFixture();
+  let resolveSessions;
+  const restored = [];
+  f.chrome.sessions.getRecentlyClosed = () => new Promise((resolve) => { resolveSessions = resolve; });
+  f.chrome.sessions.restore = async (id) => { restored.push(id); };
+  const restore = f.buttons.find((button) => button.dataset.action === "restore");
+
+  f.open(f.tabList);
+  assert.equal(restore.disabled, true);
+  f.open(f.item);
+  resolveSessions([{ tab: { sessionId: "stale" } }]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(restore.disabled, true);
+
+  f.open(f.tabList);
+  resolveSessions([{ window: {} }, { tab: { sessionId: "recent" } }]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(restore.disabled, false);
+  await f.click("blank", "restore");
+  assert.deepEqual(restored, ["recent"]);
+  assert.equal(f.menu.hidden, true);
+});
+
+test("blank menu adds a tab after the last tab in the current group", async () => {
+  const f = createTabListFixture();
+  const calls = [];
+  f.tabs.forEach((tab) => { tab.windowId = 7; });
+  f.chrome.tabs.create = async (options) => { calls.push({ ...options }); };
+  await f.run("createNewTabAtEndOfCurrentIndexGroup()");
+  assert.deepEqual(calls, [{ index: 5, windowId: 7, active: true }]);
+});
+
+test("custom context menu setting persists and loads", async () => {
+  const f = loadTabsScript();
+  for (const id of ["settingsModal", "settingsPopup", "closeSettingsButton", "iconClickAction", "newIndexTabColor", "tabListWheelBehavior", "customContextMenu"]) {
+    f.elementsById.set(id, createElement());
+  }
+  const saved = {};
+  f.chrome.storage.local.set = async (values) => Object.assign(saved, values);
+  f.chrome.storage.local.get = async () => saved;
+  f.run("setupSettingsPopup()");
+  const select = f.elementsById.get("customContextMenu");
+  await select.listeners.get("change")[0]({ target: { value: "disabled" } });
+  assert.equal(saved.customContextMenu, "disabled");
+  await f.run("loadSettings()");
+  assert.equal(select.value, "disabled");
+  assert.equal(f.run("customContextMenu"), "disabled");
+});
+
+test("index tab insertion uses the selected window and preserves pinned placement", async () => {
+  const f = loadTabsScript({ currentTab: { id: 1, windowId: 7 } });
+  let created;
+  f.chrome.tabs.create = async (options) => { created = { ...options }; return { id: 9 }; };
+  f.chrome.tabs.update = async () => {};
+  f.run('getNextIndexTabColor = async () => "#4285f4"; requestUpdateIndexTabBarNow = async () => {}');
+  await f.run("addIndexTabAtPosition(4, 7, true)");
+  assert.equal(created.index, 4);
+  assert.equal(created.windowId, 7);
+  assert.equal(created.pinned, true);
+});
+
+test("shift-click selects a range without activating and survives a redraw", async () => {
+  const f = createTabListFixture();
+  const activated = [];
+  f.chrome.tabs.update = async (id) => { activated.push(id); };
+  f.render();
+  await f.click(3);
+  await f.click(5, true);
+  assert.deepEqual(activated, [3]);
+  assert.deepEqual(
+    f.tabList.children.filter((item) => item.classList.contains("selected-tab")).map((item) => Number(item.dataset.tabId)),
+    [3, 4, 5]
+  );
+  f.render();
+  await f.click(2, true);
+  assert.deepEqual(
+    f.tabList.children.filter((item) => item.classList.contains("selected-tab")).map((item) => Number(item.dataset.tabId)),
+    [2, 3]
+  );
+  await f.click(4);
+  assert.equal(f.tabList.children.some((item) => item.classList.contains("selected-tab")), false);
+  assert.deepEqual(activated, [3, 4]);
+});
+
+test("first shift-click uses the active tab as its anchor", async () => {
+  const f = createTabListFixture();
+  f.tabs.find((tab) => tab.id === 4).active = true;
+  f.render();
+  await f.click(2, true);
+  assert.deepEqual(
+    f.tabList.children.filter((item) => item.classList.contains("selected-tab")).map((item) => Number(item.dataset.tabId)),
+    [2, 3, 4]
+  );
+});
+
+test("selected tabs reorder in either direction and survive dragend before drop finishes", async () => {
+  for (const [anchor, end, target, clientY, expected] of [
+    [2, 3, 5, 75, [1, 4, 5, 2, 3, 6, 7, 8]],
+    [4, 5, 2, 25, [1, 4, 5, 2, 3, 6, 7, 8]],
+  ]) {
+    const f = createTabListFixture();
+    f.render();
+    await f.click(anchor);
+    await f.click(end, true);
+    f.drag(end);
+    const drop = f.item(target).listeners.get("drop")[0]({ preventDefault() {}, clientY });
+    f.item(end).listeners.get("dragend")[0]();
+    await drop;
+    assert.deepEqual(f.tabs.map((tab) => tab.id), expected);
+  }
+});
+
+test("dragging an unselected tab clears the selection and moves only that tab", async () => {
+  const f = createTabListFixture();
+  f.render();
+  await f.click(2);
+  await f.click(3, true);
+  f.drag(5);
+  assert.equal(f.tabList.children.some((item) => item.classList.contains("selected-tab")), false);
+  await f.item(2).listeners.get("drop")[0]({ preventDefault() {}, clientY: 25 });
+  assert.deepEqual(f.tabs.map((tab) => tab.id), [1, 5, 2, 3, 4, 6, 7, 8]);
+});
+
+test("selected tabs move to index group end in order, including at the window end", async () => {
+  for (const [target, expected] of [
+    [6, [1, 4, 5, 6, 7, 2, 3, 8]],
+    [8, [1, 4, 5, 6, 7, 8, 2, 3]],
+  ]) {
+    const f = createTabListFixture();
+    f.render();
+    await f.click(2);
+    await f.click(3, true);
+    f.drag(3);
+    f.context.targetId = target;
+    await f.run("moveTabsToIndexTabGroupEnd(getDraggedTabIds(3), targetId)");
+    assert.deepEqual(f.tabs.map((tab) => tab.id), expected);
+  }
+});
+
+test("dropping a selection on an Index Tab moves the whole selection", async () => {
+  const f = createTabListFixture();
+  const bar = createElement();
+  f.elementsById.set("indexTabBar", bar);
+  f.render();
+  await f.run("updateIndexTabBar()");
+  await f.click(2);
+  await f.click(3, true);
+  f.drag(3);
+  const target = bar.children.find((child) => Number(child.dataset.tabId) === 6);
+  const drop = target.listeners.get("drop")[0]({
+    preventDefault() {},
+    dataTransfer: { getData: () => "3" },
+  });
+  f.item(3).listeners.get("dragend")[0]();
+  await drop;
+  assert.deepEqual(f.tabs.map((tab) => tab.id), [1, 4, 5, 6, 7, 2, 3, 8]);
+});
+
+test("dropping on the blank Index Tab bar keeps the selection across async lookup", async () => {
+  const f = createTabListFixture();
+  const bar = createElement();
+  f.elementsById.set("indexTabBar", bar);
+  f.render();
+  f.run("setupIndexTabBarDropTarget()");
+  await f.click(2);
+  await f.click(3, true);
+  f.drag(3);
+  const drop = bar.listeners.get("drop")[0]({
+    target: { closest: () => null },
+    preventDefault() {},
+    dataTransfer: { getData: () => "3" },
+  });
+  f.item(3).listeners.get("dragend")[0]();
+  await drop;
+  assert.deepEqual(f.tabs.map((tab) => tab.id), [1, 4, 5, 2, 3, 6, 7, 8]);
+});
+
+test("a single tab can still move to an earlier Index Tab", async () => {
+  const f = createTabListFixture();
+  await f.run("moveTabsToIndexTabGroupEnd([7], 1)");
+  assert.deepEqual(f.tabs.map((tab) => tab.id), [1, 2, 3, 4, 5, 7, 6, 8]);
+});
+
+test("pinned tabs are excluded from selection and group moves", async () => {
+  const f = createTabListFixture();
+  f.tabs[2].pinned = true;
+  f.render();
+  await f.click(2);
+  await f.click(4, true);
+  assert.equal(f.item(3).classList.contains("selected-tab"), false);
+  f.drag(4);
+  await f.run("moveTabsToIndexTabGroupEnd(getDraggedTabIds(4), 6)");
+  assert.deepEqual(f.tabs.map((tab) => tab.id), [1, 3, 5, 6, 7, 2, 4, 8]);
 });

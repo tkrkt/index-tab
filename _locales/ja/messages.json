@@ -99,6 +99,10 @@
     "message": "ここにIndex Tabを追加",
     "description": "Index Tab追加ボタンのツールチップ"
   },
+  "contextMenuAddIndexTab": {
+    "message": "Index Tabを追加",
+    "description": "タブの右クリックメニューからIndex Tabを追加"
+  },
   "closeTab": {
     "message": "タブを閉じる",
     "description": "タブを閉じるボタンのツールチップ"
@@ -186,5 +190,37 @@
   "tabListWheelBehaviorScroll": {
     "message": "スクロール",
     "description": "タブリスト上のホイール動作: スクロール"
+  },
+  "customContextMenuLabel": {
+    "message": "タブ一覧の右クリックメニュー",
+    "description": "コンテクストメニュー設定のラベル"
+  },
+  "customContextMenuEnabled": {
+    "message": "独自メニュー",
+    "description": "独自コンテクストメニューを使用"
+  },
+  "customContextMenuDisabled": {
+    "message": "ブラウザ標準メニュー",
+    "description": "ブラウザ標準のコンテクストメニューを使用"
+  },
+  "contextMenuNewTab": {
+    "message": "新しいタブを追加",
+    "description": "選択したタブの後にタブを追加"
+  },
+  "contextMenuBlankNewTab": {
+    "message": "新しいタブ",
+    "description": "グループ末尾にタブを追加"
+  },
+  "contextMenuReload": {
+    "message": "再読み込み",
+    "description": "選択したタブを再読み込み"
+  },
+  "contextMenuDuplicate": {
+    "message": "タブを複製",
+    "description": "選択したタブを複製"
+  },
+  "contextMenuRestore": {
+    "message": "閉じたタブを開く",
+    "description": "最近閉じたタブを復元"
   }
 }

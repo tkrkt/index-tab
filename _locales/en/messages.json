@@ -99,6 +99,10 @@
     "message": "Add Index Tab here",
     "description": "Add Index Tab button tooltip"
   },
+  "contextMenuAddIndexTab": {
+    "message": "Add Index Tab",
+    "description": "Tab context menu item to add an Index Tab"
+  },
   "closeTab": {
     "message": "Close tab",
     "description": "Close tab button tooltip"
@@ -185,5 +189,37 @@
   "tabListWheelBehaviorScroll": {
     "message": "Scroll",
     "description": "Wheel behavior on tab list: scroll"
+  },
+  "customContextMenuLabel": {
+    "message": "Tab list right-click menu",
+    "description": "Context menu setting label"
+  },
+  "customContextMenuEnabled": {
+    "message": "Custom menu",
+    "description": "Use the custom context menu"
+  },
+  "customContextMenuDisabled": {
+    "message": "Browser menu",
+    "description": "Use the browser context menu"
+  },
+  "contextMenuNewTab": {
+    "message": "Add new tab",
+    "description": "Add a tab after the selected tab"
+  },
+  "contextMenuBlankNewTab": {
+    "message": "New tab",
+    "description": "Add a tab at the end of the group"
+  },
+  "contextMenuReload": {
+    "message": "Reload",
+    "description": "Reload the selected tab"
+  },
+  "contextMenuDuplicate": {
+    "message": "Duplicate tab",
+    "description": "Duplicate the selected tab"
+  },
+  "contextMenuRestore": {
+    "message": "Reopen closed tab",
+    "description": "Restore the most recently closed tab"
   }
 }

@@ -8,6 +8,8 @@ let boundWindowIdForSidePanel = null;
 const TAB_LIST_WHEEL_BEHAVIOR_KEY = "tabListWheelBehavior";
 const TAB_LIST_WHEEL_BEHAVIOR_DEFAULT = "switchTabs"; // 新機能のデフォルト
 let tabListWheelBehavior = TAB_LIST_WHEEL_BEHAVIOR_DEFAULT;
+const CUSTOM_CONTEXT_MENU_KEY = "customContextMenu";
+let customContextMenu = "enabled";
 
 async function loadTabListWheelBehaviorSetting() {
   try {
@@ -284,6 +286,9 @@ function replaceIndexTabUrlParamsInPlace(patch) {
 
     // replaceStateでリロードせずURLを更新
     history.replaceState(null, "", u.toString());
+    chrome.runtime.sendMessage({ type: "index-tab-url-updated" }).catch((error) => {
+      console.error("Failed to schedule Index Tab snapshot:", error);
+    });
   } catch {
     // ignore
   }
@@ -854,6 +859,7 @@ function setupSettingsPopup() {
   const tabListWheelBehaviorSelect = document.getElementById(
     "tabListWheelBehavior"
   );
+  const customContextMenuSelect = document.getElementById("customContextMenu");
 
   if (
     !settingsModal ||
@@ -861,7 +867,8 @@ function setupSettingsPopup() {
     !closeButton ||
     !iconClickActionSelect ||
     !newIndexTabColorSelect ||
-    !tabListWheelBehaviorSelect
+    !tabListWheelBehaviorSelect ||
+    !customContextMenuSelect
   )
     return;
 
@@ -907,6 +914,11 @@ function setupSettingsPopup() {
     tabListWheelBehavior = behavior || TAB_LIST_WHEEL_BEHAVIOR_DEFAULT;
     await chrome.storage.local.set({ [TAB_LIST_WHEEL_BEHAVIOR_KEY]: tabListWheelBehavior });
   });
+
+  customContextMenuSelect.addEventListener("change", async (e) => {
+    customContextMenu = e.target.value;
+    await chrome.storage.local.set({ [CUSTOM_CONTEXT_MENU_KEY]: customContextMenu });
+  });
 }
 
 // 設定を読み込む
@@ -916,14 +928,16 @@ async function loadSettings() {
   const tabListWheelBehaviorSelect = document.getElementById(
     "tabListWheelBehavior"
   );
+  const customContextMenuSelect = document.getElementById("customContextMenu");
 
-  if (!iconClickActionSelect || !newIndexTabColorSelect || !tabListWheelBehaviorSelect) return;
+  if (!iconClickActionSelect || !newIndexTabColorSelect || !tabListWheelBehaviorSelect || !customContextMenuSelect) return;
 
   // ストレージから設定を取得
   const result = await chrome.storage.local.get([
     "iconClickAction",
     "newIndexTabColor",
     TAB_LIST_WHEEL_BEHAVIOR_KEY,
+    CUSTOM_CONTEXT_MENU_KEY,
   ]);
   const action = result.iconClickAction || "openSidePanel"; // デフォルトはサイドパネルを開く
   const color = result.newIndexTabColor || "rotate"; // デフォルトは順番に変える
@@ -934,6 +948,8 @@ async function loadSettings() {
   newIndexTabColorSelect.value = color;
   tabListWheelBehaviorSelect.value = wheelBehavior;
   tabListWheelBehavior = wheelBehavior;
+  customContextMenu = result[CUSTOM_CONTEXT_MENU_KEY] || "enabled";
+  customContextMenuSelect.value = customContextMenu;
 }
 
 async function syncIndexTabUiFromTabUpdate(tab) {
@@ -1230,7 +1246,6 @@ async function updateIndexTabBar() {
 
       // クリックでそのIndex Tabに切り替え
       const targetTabId = tabData.id;
-      const targetTabIndex = tabData.index;
       tabElement.addEventListener("click", async (e) => {
         // ドラッグ中は無視
         if (tabElement.classList.contains("drag-over")) return;
@@ -1349,35 +1364,12 @@ async function updateIndexTabBar() {
             console.error("Index Tabの移動に失敗しました:", error);
           }
         } else {
-          // 通常のタブのドロップ処理（既存の処理）
-          const draggedTabId = parseInt(draggedData);
+          const draggedTabId = parseInt(draggedData, 10);
           if (!draggedTabId) return;
+          const tabIds = getDraggedTabIds(draggedTabId).slice();
 
           try {
-            const draggedTab = await chrome.tabs.get(draggedTabId);
-
-            // このIndex Tabの配下の末尾に移動
-            let newIndex = targetTabIndex + 1;
-            for (let i = targetTabIndex + 1; i < allTabs.length; i++) {
-              const tab = allTabs[i];
-              if (
-                tab.url &&
-                tab.url.startsWith(chrome.runtime.getURL("tabs.html"))
-              ) {
-                // 次のIndex Tabが見つかった場合、その直前に挿入
-                // draggedTabが現在より後ろにある場合は、移動後にインデックスがずれるので調整不要
-                // draggedTabが現在より前にある場合は、移動後にインデックスが1つ前にずれる
-                if (draggedTab.index < tab.index) {
-                  newIndex = tab.index - 1;
-                } else {
-                  newIndex = tab.index;
-                }
-                break;
-              }
-              newIndex = tab.index + 1;
-            }
-
-            await chrome.tabs.move(draggedTabId, { index: newIndex });
+            await moveTabsToIndexTabGroupEnd(tabIds, targetTabId);
           } catch (error) {
             console.error("タブの移動に失敗しました:", error);
           }
@@ -1624,6 +1616,7 @@ function setupIndexTabBarDropTarget() {
 
     const draggedTabId = parseInt(draggedData, 10);
     if (!draggedTabId) return;
+    const tabIds = getDraggedTabIds(draggedTabId).slice();
 
     // タブバー上の空き領域にドロップされた場合は、アクティブなIndex Tab配下へ入れる
     let targetIndexTabId = null;
@@ -1641,7 +1634,7 @@ function setupIndexTabBarDropTarget() {
     if (!targetIndexTabId) return;
 
     try {
-      await moveTabToIndexTabGroupEnd(draggedTabId, targetIndexTabId);
+      await moveTabsToIndexTabGroupEnd(tabIds, targetIndexTabId);
     } catch (error) {
       console.error("タブの移動に失敗しました:", error);
     }
@@ -1775,32 +1768,45 @@ async function moveIndexTabGroup(
   }
 } // 右側のタブを取得する関数
 
-async function moveTabToIndexTabGroupEnd(draggedTabId, targetIndexTabId) {
+async function moveTabsToIndexTabGroupEnd(draggedTabIds, targetIndexTabId) {
   const allTabs = await queryAllTabsForContext();
   const indexTabUrlPrefix = chrome.runtime.getURL("tabs.html");
-
-  const draggedTab = allTabs.find((t) => t.id === draggedTabId);
   const targetIndexTab = allTabs.find((t) => t.id === targetIndexTabId);
-  if (!draggedTab || !targetIndexTab) return;
+  if (!targetIndexTab) return;
 
-  // このIndex Tabの配下の末尾に移動（既存ロジックと同等の計算）
-  let newIndex = targetIndexTab.index + 1;
+  let insertIndex = allTabs.length;
   for (let i = targetIndexTab.index + 1; i < allTabs.length; i++) {
     const tab = allTabs[i];
     if (tab.url && tab.url.startsWith(indexTabUrlPrefix)) {
-      if (draggedTab.index < tab.index) {
-        newIndex = tab.index - 1;
-      } else {
-        newIndex = tab.index;
-      }
+      insertIndex = tab.index;
       break;
     }
-    newIndex = tab.index + 1;
   }
 
-  if (newIndex >= allTabs.length) newIndex = allTabs.length - 1;
+  await moveTabsBeforeIndex(allTabs, draggedTabIds, insertIndex);
+}
 
-  await chrome.tabs.move(draggedTabId, { index: newIndex });
+async function moveTabsBeforeIndex(allTabs, tabIds, insertIndex) {
+  const selectedIds = new Set(tabIds);
+  const movingTabs = allTabs.filter((tab) => selectedIds.has(tab.id) && !tab.pinned);
+  const movingIds = new Set(movingTabs.map((tab) => tab.id));
+  const orderedTabs = allTabs.slice();
+  let nextId = allTabs.slice(insertIndex).find((tab) => !movingIds.has(tab.id))?.id;
+
+  // Insert from right to left before a stable successor, preserving tab order.
+  for (const tab of movingTabs.reverse()) {
+    const from = orderedTabs.findIndex((item) => item.id === tab.id);
+    const nextIndex = nextId === undefined
+      ? orderedTabs.length
+      : orderedTabs.findIndex((item) => item.id === nextId);
+    const to = nextIndex - (from < nextIndex ? 1 : 0);
+    if (from !== to) {
+      await chrome.tabs.move(tab.id, { index: to });
+      orderedTabs.splice(from, 1);
+      orderedTabs.splice(to, 0, tab);
+    }
+    nextId = tab.id;
+  }
 }
 
 async function getRightTabs() {
@@ -1884,15 +1890,6 @@ async function closeTab(tabId) {
   }
 }
 
-// タブを移動する関数
-async function moveTab(tabId, newIndex) {
-  try {
-    await chrome.tabs.move(tabId, { index: newIndex });
-  } catch (error) {
-    console.error("タブの移動に失敗しました:", error);
-  }
-}
-
 // 指定されたタブの直後に新規タブを作成する関数
 async function createNewTabAfter(tabId, tabIndex) {
   try {
@@ -1900,11 +1897,15 @@ async function createNewTabAfter(tabId, tabIndex) {
     const allTabs = await queryAllTabsForContext();
     const targetTab = allTabs.find((t) => t.id === tabId);
 
-    if (!targetTab) return;
+    if (!targetTab) {
+      console.warn("新規タブの追加先が見つかりません:", tabId);
+      return;
+    }
 
     // ターゲットタブの直後の位置に新規タブを作成
     const newTab = await chrome.tabs.create({
       index: targetTab.index + 1,
+      windowId: targetTab.windowId,
       active: true, // 新規タブをアクティブにする
     });
   } catch (error) {
@@ -1928,6 +1929,126 @@ async function createNewTabAtEndOfCurrentIndexGroup() {
   } catch (error) {
     console.error("末尾への新規タブ作成に失敗しました:", error);
   }
+}
+
+function setupTabContextMenu() {
+  const tabList = document.getElementById("tabList");
+  const menu = document.getElementById("tabContextMenu");
+  if (!tabList || !menu) return;
+
+  const buttons = Array.from(menu.querySelectorAll("button"));
+  let targetTabId = null;
+  let restoreSessionId = null;
+  let generation = 0;
+
+  function closeMenu() {
+    menu.hidden = true;
+    generation++;
+  }
+
+  document.addEventListener("contextmenu", (event) => {
+    closeMenu();
+    if (customContextMenu !== "enabled") return;
+
+    const target = event.target;
+    const tabItem = target.closest?.(".tab-item");
+    const isTab = tabItem && tabList.contains(tabItem);
+    const isBlankTarget =
+      target === tabList ||
+      (target.closest?.(".empty-message") && tabList.contains(target)) ||
+      target === document.body ||
+      target === document.querySelector(".container");
+    if (!isTab && !isBlankTarget) return;
+
+    if (!isTab) {
+      const items = tabList.querySelectorAll(".tab-item");
+      const bottom = items.length
+        ? items[items.length - 1].getBoundingClientRect().bottom
+        : tabList.getBoundingClientRect().top;
+      if (event.clientY < bottom) return;
+    }
+
+    event.preventDefault();
+    targetTabId = isTab ? Number(tabItem.dataset.tabId) : null;
+    restoreSessionId = null;
+    for (const button of buttons) {
+      button.hidden = button.dataset.context !== (isTab ? "tab" : "blank");
+      if (button.dataset.action === "restore") button.disabled = true;
+    }
+    menu.hidden = false;
+    menu.style.left = "0px";
+    menu.style.top = "0px";
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - rect.width))}px`;
+    menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - rect.height))}px`;
+    buttons.find((button) => !button.hidden && !button.disabled)?.focus();
+
+    if (!isTab) {
+      const currentGeneration = generation;
+      chrome.sessions.getRecentlyClosed().then((sessions) => {
+        if (generation !== currentGeneration || menu.hidden) return;
+        const session = sessions.find((entry) => entry.tab?.sessionId);
+        restoreSessionId = session?.tab.sessionId || null;
+        const restoreButton = buttons.find((button) => button.dataset.action === "restore");
+        restoreButton.disabled = !restoreSessionId;
+      }).catch((error) => {
+        console.error("閉じたタブの取得に失敗しました:", error);
+      });
+    }
+  });
+
+  menu.addEventListener("click", async (event) => {
+    const button = event.target.closest("button");
+    if (!button || button.disabled) return;
+    const action = button.dataset.action;
+    const tabId = targetTabId;
+    const sessionId = restoreSessionId;
+    closeMenu();
+    try {
+      if (action === "restore") {
+        if (sessionId) await chrome.sessions.restore(sessionId);
+      } else if (action === "new-tab") {
+        if (tabId !== null) await createNewTabAfter(tabId);
+        else await createNewTabAtEndOfCurrentIndexGroup();
+      } else if (action === "add-index") {
+        const tab = await chrome.tabs.get(tabId);
+        await addIndexTabAtPosition(tab.index, tab.windowId, tab.pinned);
+      } else if (action === "reload") {
+        await chrome.tabs.reload(tabId);
+      } else if (action === "duplicate") {
+        await chrome.tabs.duplicate(tabId);
+      } else if (action === "close") {
+        await closeTab(tabId);
+      }
+    } catch (error) {
+      console.error("コンテクストメニューの操作に失敗しました:", error);
+    }
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (!menu.hidden && !menu.contains(event.target)) closeMenu();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (menu.hidden) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    event.stopPropagation();
+    const available = buttons.filter((button) => !button.hidden && !button.disabled);
+    const current = available.indexOf(document.activeElement);
+    const direction = event.key === "ArrowDown" ? 1 : -1;
+    available[(current + direction + available.length) % available.length]?.focus();
+  }, true);
+  window.addEventListener("blur", closeMenu);
+  window.addEventListener("resize", closeMenu);
+  document.addEventListener("scroll", (event) => {
+    if (!menu.contains(event.target)) closeMenu();
+  }, true);
 }
 
 function setupAddNewTabOnTabListBlankDblClick() {
@@ -2088,86 +2209,6 @@ function setupWheelTabSwitchOnTabList() {
   }
 }
 
-function setupArrowKeyTabSwitchOnTabList() {
-  const tabListElement = document.getElementById("tabList");
-  if (!tabListElement) return;
-
-  const shouldIgnoreKeyBecauseUi = (e) => {
-    // 設定モーダル等の操作中は奪わない
-    const settingsModal = document.getElementById("settingsModal");
-    if (settingsModal && settingsModal.classList.contains("show")) return true;
-
-    const target = e && e.target;
-    if (target && target.closest) {
-      // 入力系の上では奪わない
-      if (target.closest("input, textarea, select, button")) return true;
-      if (target.closest("#menuDropdownMenu, #colorPickerDropdownMenu")) return true;
-    }
-    return false;
-  };
-
-  const getNextTabIdFromList = (direction) => {
-    const tabItems = Array.from(tabListElement.querySelectorAll(".tab-item"));
-    if (tabItems.length === 0) return null;
-
-    const activeEl = tabListElement.querySelector(".tab-item.active-tab");
-    let targetIndex = -1;
-
-    if (activeEl) {
-      const currentIndex = tabItems.indexOf(activeEl);
-      if (currentIndex === -1) return null;
-      targetIndex = currentIndex + direction;
-    } else {
-      // アクティブタブがこのリスト内に無い場合は、方向に応じて端から入る
-      targetIndex = direction > 0 ? 0 : tabItems.length - 1;
-    }
-
-    if (targetIndex < 0 || targetIndex >= tabItems.length) return null;
-
-    const targetEl = tabItems[targetIndex];
-    const tabId =
-      targetEl && targetEl.dataset
-        ? parseInt(targetEl.dataset.tabId, 10)
-        : NaN;
-    if (!tabId) return null;
-    return tabId;
-  };
-
-  window.addEventListener(
-    "keydown",
-    async (e) => {
-      try {
-        // サイドパネル以外（Index Tabを通常タブで開いた場合）は奪わない
-        if (!cachedIsSidePanelContext) return;
-
-        if (!e || e.defaultPrevented) return;
-        if (e.isComposing) return;
-
-        // 修飾キー付きはブラウザ側ショートカット等を優先
-        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-
-        let direction = 0;
-        if (e.key === "ArrowLeft") direction = -1;
-        else if (e.key === "ArrowRight") direction = 1;
-        else return;
-
-        if (shouldIgnoreKeyBecauseUi(e)) return;
-        if (isUserInteracting()) return;
-
-        const tabId = getNextTabIdFromList(direction);
-        if (!tabId) return;
-
-        e.preventDefault();
-        e.stopPropagation();
-        await activateTab(tabId);
-      } catch (error) {
-        console.error("左右キーによるタブ切り替えに失敗しました:", error);
-      }
-    },
-    true
-  );
-}
-
 // 一番左にIndex Tabを作成する関数
 async function createIndexTabAtStart() {
   try {
@@ -2223,6 +2264,21 @@ async function createIndexTabAtCurrentPosition() {
 
 // タブリストを表示する関数
 let draggedElement = null; // ドラッグ中の要素を保持
+let selectionAnchorId = null;
+let selectedTabIds = new Set();
+let draggedTabIds = [];
+
+function updateTabSelection(tabListElement) {
+  tabListElement.querySelectorAll(".tab-item").forEach((item) => {
+    item.classList.toggle("selected-tab", selectedTabIds.has(Number(item.dataset.tabId)));
+  });
+}
+
+function getDraggedTabIds(draggedTabId) {
+  return draggedElement && Number(draggedElement.dataset.tabId) === draggedTabId
+    ? draggedTabIds
+    : [draggedTabId];
+}
 
 // 現在のタブ一覧表示でヘッダーを隠すか（サイドパネルでIndex Tabが左に無いケース用）
 let hideHeaderForCurrentTabList = false;
@@ -2241,6 +2297,10 @@ function displayTabs(tabs) {
     tabs = [];
   }
 
+  const visibleIds = new Set(tabs.filter((tab) => !tab.pinned).map((tab) => tab.id));
+  selectedTabIds = new Set([...selectedTabIds].filter((id) => visibleIds.has(id)));
+  if (!visibleIds.has(selectionAnchorId)) selectionAnchorId = null;
+
   if (tabs.length === 0) {
     const emptyMessage = chrome.i18n.getMessage("emptyMessage");
     tabListElement.innerHTML = `<p class="empty-message">${emptyMessage}</p>`;
@@ -2256,6 +2316,9 @@ function displayTabs(tabs) {
     if (tab.active) {
       tabItem.classList.add("active-tab");
     }
+    if (selectedTabIds.has(tab.id)) {
+      tabItem.classList.add("selected-tab");
+    }
     tabItem.dataset.tabId = tab.id;
     tabItem.dataset.tabIndex = index;
     tabItem.dataset.pinned = tab.pinned; // 固定タブかどうかを記録
@@ -2270,6 +2333,14 @@ function displayTabs(tabs) {
           return;
         }
 
+        if (!selectedTabIds.has(tab.id)) {
+          selectedTabIds.clear();
+          selectionAnchorId = tab.id;
+          updateTabSelection(tabListElement);
+        }
+        draggedTabIds = selectedTabIds.has(tab.id)
+          ? tabs.filter((item) => selectedTabIds.has(item.id) && !item.pinned).map((item) => item.id)
+          : [tab.id];
         draggedElement = tabItem;
         tabItem.classList.add("dragging");
         e.dataTransfer.effectAllowed = "move";
@@ -2279,6 +2350,7 @@ function displayTabs(tabs) {
       tabItem.addEventListener("dragend", () => {
         tabItem.classList.remove("dragging");
         draggedElement = null;
+        draggedTabIds = [];
         // すべてのドラッグオーバー表示をクリア
         document.querySelectorAll(".tab-item").forEach((item) => {
           item.classList.remove("drag-over-top", "drag-over-bottom");
@@ -2357,6 +2429,23 @@ function displayTabs(tabs) {
       // 子要素のボタン操作（×/追加）は別ハンドラで処理
       const target = e.target;
       if (target && target.closest && target.closest("button")) return;
+      if (e.shiftKey && !tab.pinned) {
+        e.preventDefault();
+        const activeTab = tabs.find((item) => item.active && !item.pinned);
+        const anchorId = selectionAnchorId ?? activeTab?.id ?? tabs.find((item) => !item.pinned)?.id;
+        const anchorIndex = tabs.findIndex((item) => item.id === anchorId);
+        const start = Math.min(anchorIndex, index);
+        const end = Math.max(anchorIndex, index);
+        selectionAnchorId = anchorId;
+        selectedTabIds = new Set(
+          tabs.slice(start, end + 1).filter((item) => !item.pinned).map((item) => item.id)
+        );
+        updateTabSelection(tabListElement);
+        return;
+      }
+      selectedTabIds.clear();
+      selectionAnchorId = tab.pinned ? null : tab.id;
+      updateTabSelection(tabListElement);
       await activateTab(tab.id);
     });
 
@@ -2378,7 +2467,7 @@ function displayTabs(tabs) {
     if (!tab.pinned) {
       tabItem.addEventListener("dragover", (e) => {
         e.preventDefault();
-        if (draggedElement && draggedElement !== tabItem) {
+        if (draggedElement && !draggedTabIds.includes(tab.id)) {
           // ドラッグされているタブが固定タブかどうかをチェック
           const draggedPinned = draggedElement.dataset.pinned === "true";
           // 固定タブは固定タブでない場所にドロップできない
@@ -2407,39 +2496,19 @@ function displayTabs(tabs) {
         e.preventDefault();
         tabItem.classList.remove("drag-over-top", "drag-over-bottom");
 
-        if (draggedElement && draggedElement !== tabItem) {
-          const draggedTabId = parseInt(draggedElement.dataset.tabId);
+        if (draggedElement && !draggedTabIds.includes(tab.id)) {
           const targetTabId = parseInt(tabItem.dataset.tabId);
-
-          // 現在のタブ情報を取得
-          const allTabs = await queryAllTabsForContext();
-          const draggedTab = allTabs.find((t) => t.id === draggedTabId);
-          const targetTab = allTabs.find((t) => t.id === targetTabId);
-
-          if (draggedTab && targetTab) {
-            // 固定タブは移動させない
-            if (draggedTab.pinned) return;
-
-            // ドロップ位置を決定
+          const tabIds = draggedTabIds.slice();
+          try {
+            const allTabs = await queryAllTabsForContext();
+            const targetTab = allTabs.find((t) => t.id === targetTabId);
+            if (!targetTab || targetTab.pinned) return;
             const bounding = tabItem.getBoundingClientRect();
             const offset = e.clientY - bounding.top;
-            let newIndex = targetTab.index;
-
-            if (offset > bounding.height / 2) {
-              // 下半分にドロップ - ターゲットの後ろに挿入
-              newIndex =
-                draggedTab.index < targetTab.index
-                  ? targetTab.index
-                  : targetTab.index + 1;
-            } else {
-              // 上半分にドロップ - ターゲットの前に挿入
-              newIndex =
-                draggedTab.index < targetTab.index
-                  ? targetTab.index - 1
-                  : targetTab.index;
-            }
-
-            await moveTab(draggedTabId, newIndex);
+            const insertIndex = targetTab.index + (offset > bounding.height / 2 ? 1 : 0);
+            await moveTabsBeforeIndex(allTabs, tabIds, insertIndex);
+          } catch (error) {
+            console.error("タブの移動に失敗しました:", error);
           }
         }
       });
@@ -2580,6 +2649,7 @@ function setupTabListeners() {
     if (!(await shouldHandleEventForWindow(activeInfo.windowId))) return;
     // サイドパネルかどうかを判定（getCurrent()がnullならサイドパネル）
     if (await isSidePanelContext()) {
+      if (selectedTabIds.size === 0) selectionAnchorId = activeInfo.tabId;
       // サイドパネルの場合は、getCurrentIndexTab()が変わったかチェック
       const currentIndexTab = await getCurrentIndexTab();
       const currentIndexTabId = currentIndexTab ? currentIndexTab.id : null;
@@ -2622,7 +2692,7 @@ function setupWindowListeners() {
 }
 
 // 指定された位置にIndex Tabを追加する関数
-async function addIndexTabAtPosition(targetTabIndex) {
+async function addIndexTabAtPosition(targetTabIndex, windowId, pinned = false) {
   try {
     // 現在のタブ情報を取得
     const thisTab = await getCurrentTab();
@@ -2637,6 +2707,8 @@ async function addIndexTabAtPosition(targetTabIndex) {
     const newTab = await chrome.tabs.create({
       url: buildIndexTabUrl(null, { color: newColor, title: defaultTitle }),
       index: insertIndex,
+      windowId: windowId ?? thisTab.windowId,
+      pinned,
       active: false, // 一旦非アクティブで作成
     });
 
@@ -2662,38 +2734,33 @@ document.addEventListener("DOMContentLoaded", async () => {
   await getIsSidePanelContextCached();
   if (cachedIsSidePanelContext) {
     await ensureBoundWindowIdForSidePanel();
-
-    // サイドパネルで左右キーを拾いやすくする（入力中のフォーカスは奪わない）
-    const active = document.activeElement;
-    const isActiveEditable =
-      active &&
-      (active.matches?.("input, textarea, select") || active.isContentEditable);
-    if (!isActiveEditable) {
-      const container = document.querySelector(".container");
-      if (container && container.focus) {
-        try {
-          container.focus({ preventScroll: true });
-        } catch {
-          // Safari等: options未対応
-          try {
-            container.focus();
-          } catch {
-            // ignore
-          }
-        }
-      }
-    }
   }
 
   // 設定を事前に読み込む（ホイール動作など）
   await loadTabListWheelBehaviorSetting();
+  try {
+    const contextMenuSetting = await chrome.storage.local.get(CUSTOM_CONTEXT_MENU_KEY);
+    customContextMenu = contextMenuSetting[CUSTOM_CONTEXT_MENU_KEY] || "enabled";
+  } catch (error) {
+    customContextMenu = "disabled";
+    console.error("コンテクストメニュー設定の読み込みに失敗しました:", error);
+  }
 
   // 他コンテキストで変更された場合も追従
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;
-    const change = changes[TAB_LIST_WHEEL_BEHAVIOR_KEY];
-    if (!change) return;
-    tabListWheelBehavior = change.newValue || TAB_LIST_WHEEL_BEHAVIOR_DEFAULT;
+    const wheelChange = changes[TAB_LIST_WHEEL_BEHAVIOR_KEY];
+    if (wheelChange) {
+      tabListWheelBehavior = wheelChange.newValue || TAB_LIST_WHEEL_BEHAVIOR_DEFAULT;
+    }
+    const menuChange = changes[CUSTOM_CONTEXT_MENU_KEY];
+    if (menuChange) {
+      customContextMenu = menuChange.newValue || "enabled";
+      if (customContextMenu === "disabled") {
+        const menu = document.getElementById("tabContextMenu");
+        if (menu) menu.hidden = true;
+      }
+    }
   });
 
   // i18n初期化
@@ -2707,12 +2774,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // tabListの下側余白ダブルクリックで末尾に新規タブを追加
   setupAddNewTabOnTabListBlankDblClick();
+  setupTabContextMenu();
 
   // サイドパネル: タブリスト上のホイール上下で前後タブへ切替
   setupWheelTabSwitchOnTabList();
-
-  // サイドパネル: Index Tabページフォーカス時、左右キーで前後タブへ切替
-  setupArrowKeyTabSwitchOnTabList();
 
   // タイトル編集機能のセットアップ
   setupTitleEditor();

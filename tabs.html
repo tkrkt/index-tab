@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="tabs.css" />
   </head>
   <body>
-    <div class="container" tabindex="0">
+    <div class="container">
       <div id="indexTabBar" class="index-tab-bar">
         <!-- タブバーがここに動的に生成される -->
       </div>
@@ -289,8 +289,25 @@
               <option value="scroll" data-i18n="tabListWheelBehaviorScroll">スクロール</option>
             </select>
           </div>
+          <div class="setting-item">
+            <label for="customContextMenu" class="setting-label" data-i18n="customContextMenuLabel">タブ一覧の右クリックメニュー</label>
+            <select id="customContextMenu" class="setting-select">
+              <option value="enabled" data-i18n="customContextMenuEnabled">独自メニュー</option>
+              <option value="disabled" data-i18n="customContextMenuDisabled">ブラウザ標準メニュー</option>
+            </select>
+          </div>
         </div>
       </div>
+    </div>
+
+    <div id="tabContextMenu" class="tab-context-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-context="tab" data-action="new-tab" data-i18n="contextMenuNewTab">新しいタブを追加</button>
+      <button type="button" role="menuitem" data-context="tab" data-action="add-index" data-i18n="contextMenuAddIndexTab">Index Tabを追加</button>
+      <button type="button" role="menuitem" data-context="tab" data-action="reload" data-i18n="contextMenuReload">再読み込み</button>
+      <button type="button" role="menuitem" data-context="tab" data-action="duplicate" data-i18n="contextMenuDuplicate">タブを複製</button>
+      <button type="button" role="menuitem" data-context="tab" data-action="close" data-i18n="closeButton">閉じる</button>
+      <button type="button" role="menuitem" data-context="blank" data-action="new-tab" data-i18n="contextMenuBlankNewTab">新しいタブ</button>
+      <button type="button" role="menuitem" data-context="blank" data-action="restore" data-i18n="contextMenuRestore">閉じたタブを開く</button>
     </div>
 
     <script src="tabs.js"></script>

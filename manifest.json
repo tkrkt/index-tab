@@ -7,7 +7,9 @@
   "permissions": [
     "tabs",
     "storage",
-    "sidePanel"
+    "sessions",
+    "sidePanel",
+    "contextMenus"
   ],
   "side_panel": {
     "default_path": "tabs.html"

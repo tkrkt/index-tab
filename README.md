@@ -14,9 +14,13 @@ You can easily group tabs and manage them visually.
 ## Key Features
 
 - Create index pages - Display a list of tabs to the right of each index tab
+- Right-click a tab and choose "Add Index Tab" to insert one immediately to its left (Chrome 150+); the new index is pinned if the selected tab is pinned
+- Right-click a tab in the list or the space below it for tab actions and reopening closed tabs. Disable the custom menu in Settings to use the browser menu instead. The `sessions` permission is used to find and reopen recently closed tabs.
 - Quick switching via tab bar - Switch between indexes from the tab bar at the top of the index tab
 - Drag & drop reordering - Rearrange tabs and move them between indexes with D&D
+- Shift-click to select a range from the last clicked tab (or the active or first listed tab), then drag it together; pinned tabs cannot be moved
 - Index tab group operations - Reorder tabs under an index all together
+- Index tabs are restored after an extension update or reload from a locally saved snapshot. The snapshot becomes available after this version has been running; incognito tabs are not saved.
 
 ---
 
@@ -32,9 +36,13 @@ Index Tabは、ブラウザのタブをゆるく整理・管理できるChrome�
 ## 主な機能
 
 - インデックスページを作成 - インデックスタブの右にあるタブの一覧を表示
+- タブの右クリックメニューから「Index Tabを追加」を選ぶと、そのタブのすぐ左に作成（Chrome 150以降、対象が固定タブの場合は新しいIndex Tabも固定）
+- タブ一覧や下の余白を右クリックしてタブ操作や閉じたタブの復元が可能。設定で独自メニューをオフにするとブラウザ標準メニューを使えます。`sessions`権限は最近閉じたタブの検索と復元に使用します
 - タブバーで素早く切り替え - インデックスタブ上部のタブバーから各インデックスに切り替え
 - ドラッグ&ドロップで並び替え - D&Dでタブの並び替え、インデックス間の移動
+- Shiftクリックで直前にクリックしたタブ（なければアクティブなタブ、さらにない場合は一覧の先頭）から範囲選択し、まとめてドラッグ。固定タブは移動できません
 - インデックスタブグループ操作 - 配下のタブをまとめて並び替え
+- 拡張機能の更新・再読み込み後、ローカルに保存した状態からインデックスタブを復旧。このバージョンの実行開始後に保存された状態が対象で、シークレットタブは保存されません
 
 ## Development / 開発
 
