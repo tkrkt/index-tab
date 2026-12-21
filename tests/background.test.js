@@ -130,6 +130,23 @@ test("does not register the menu when the tab context is unsupported", async () 
   assert.equal(menus.length, 0);
 });
 
+test("updates the browser tab context menu when the custom menu setting changes", async () => {
+  const fixture = loadBackground({ stored: { customContextMenu: "disabled" } });
+  await fixture.listeners.installed({ reason: "install" });
+  assert.equal(fixture.menus.length, 0);
+
+  fixture.stored.customContextMenu = "enabled";
+  fixture.listeners.storage({ customContextMenu: { newValue: "enabled" } }, "local");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(fixture.menus.length, 1);
+  assert.equal(fixture.menus[0].id, "add-index-tab");
+
+  fixture.stored.customContextMenu = "disabled";
+  fixture.listeners.storage({ customContextMenu: { newValue: "disabled" } }, "local");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(fixture.menus.length, 0);
+});
+
 for (const pinned of [false, true]) {
   test(`inserts before the right-clicked ${pinned ? "pinned" : "unpinned"} tab in its window`, async () => {
     const targetTab = { id: 21, windowId: 7, index: 3, pinned };

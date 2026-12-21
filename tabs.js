@@ -728,36 +728,7 @@ function setupMenuDropdown() {
       dropdownMenu.classList.remove("show");
       dropdownButton.classList.remove("active");
 
-      if (action === "toggle-sidepanel") {
-        // サイドパネルを開く
-        try {
-          if (!chrome.sidePanel || !chrome.sidePanel.open) {
-            throw new Error("sidePanel API is not available");
-          }
-          const window = await chrome.windows.getCurrent();
-          await chrome.sidePanel.open({ windowId: window.id });
-        } catch (error) {
-          console.error("Failed to open side panel:", error);
-        }
-      } else if (action === "settings") {
-        await openSettingsModal();
-      } else if (action === "close-tab") {
-        // このIndex Tabのみを閉じる
-        await closeCurrentIndexTab();
-      } else if (action === "reload-children") {
-        // 配下のタブをすべて再読み込み
-        await reloadCurrentIndexTabChildren();
-      } else if (action === "discard-children") {
-        // 配下のタブをすべて休止
-        await discardCurrentIndexTabChildren();
-      } else if (action === "close-all") {
-        // 確認ダイアログを表示
-        const confirmMessage = chrome.i18n.getMessage("confirmCloseAll");
-        const confirmed = confirm(confirmMessage);
-        if (confirmed) {
-          await closeCurrentIndexTabAndChildren();
-        }
-      }
+      await performIndexTabAction(action);
     });
   });
 
@@ -770,10 +741,35 @@ function setupMenuDropdown() {
   });
 }
 
+async function performIndexTabAction(action, targetTab) {
+  if (action === "toggle-sidepanel") {
+    try {
+      if (!chrome.sidePanel || !chrome.sidePanel.open) {
+        throw new Error("sidePanel API is not available");
+      }
+      const window = await chrome.windows.getCurrent();
+      await chrome.sidePanel.open({ windowId: window.id });
+    } catch (error) {
+      console.error("Failed to open side panel:", error);
+    }
+  } else if (action === "settings") {
+    await openSettingsModal();
+  } else if (action === "close-tab") {
+    await closeCurrentIndexTab(targetTab);
+  } else if (action === "reload-children") {
+    await reloadCurrentIndexTabChildren(targetTab);
+  } else if (action === "discard-children") {
+    await discardCurrentIndexTabChildren(targetTab);
+  } else if (action === "close-all") {
+    const confirmed = confirm(chrome.i18n.getMessage("confirmCloseAll"));
+    if (confirmed) await closeCurrentIndexTabAndChildren(targetTab);
+  }
+}
+
 // 現在のIndex Tabの配下タブ（右側〜次のIndex Tab手前）をすべて再読み込み
-async function reloadCurrentIndexTabChildren() {
+async function reloadCurrentIndexTabChildren(targetTab) {
   try {
-    const thisTab = await getCurrentIndexTab();
+    const thisTab = targetTab || await getCurrentIndexTab();
     if (!thisTab || !thisTab.id) return;
 
     const allTabs = await queryAllTabsForContext();
@@ -804,13 +800,13 @@ async function reloadCurrentIndexTabChildren() {
 }
 
 // 現在のIndex Tabの配下タブ（右側〜次のIndex Tab手前）をすべて休止（discard）
-async function discardCurrentIndexTabChildren() {
+async function discardCurrentIndexTabChildren(targetTab) {
   try {
     if (!chrome.tabs || typeof chrome.tabs.discard !== "function") {
       throw new Error("tabs.discard API is not available");
     }
 
-    const thisTab = await getCurrentIndexTab();
+    const thisTab = targetTab || await getCurrentIndexTab();
     if (!thisTab || !thisTab.id) return;
 
     const allTabs = await queryAllTabsForContext();
@@ -967,13 +963,14 @@ async function syncIndexTabUiFromTabUpdate(tab) {
 }
 
 // 現在のIndex Tabのみを閉じる
-async function closeCurrentIndexTab() {
+async function closeCurrentIndexTab(targetTab) {
   try {
-    const thisTab = await getCurrentIndexTab();
+    const currentIndexTab = await getCurrentIndexTab();
+    const thisTab = targetTab || currentIndexTab;
     if (!thisTab || !thisTab.id) return;
 
     // 閉じる前に左側の最も近いIndex Tabをアクティブにする
-    await activateLeftIndexTab(thisTab);
+    if (currentIndexTab?.id === thisTab.id) await activateLeftIndexTab(thisTab);
 
     // タブを閉じる
     await chrome.tabs.remove(thisTab.id);
@@ -983,12 +980,13 @@ async function closeCurrentIndexTab() {
 }
 
 // 現在のIndex Tabとその配下のすべてのタブを閉じる
-async function closeCurrentIndexTabAndChildren() {
+async function closeCurrentIndexTabAndChildren(targetTab) {
   try {
-    const thisTab = await getCurrentIndexTab();
+    const currentIndexTab = await getCurrentIndexTab();
+    const thisTab = targetTab || currentIndexTab;
     if (!thisTab || !thisTab.id) return;
 
-    const allTabs = await chrome.tabs.query({ currentWindow: true });
+    const allTabs = await queryAllTabsForContext();
 
     // 閉じるタブのIDリストを作成
     const tabIdsToClose = [thisTab.id];
@@ -1004,7 +1002,7 @@ async function closeCurrentIndexTabAndChildren() {
     }
 
     // 閉じる前に左側の最も近いIndex Tabをアクティブにする
-    await activateLeftIndexTab(thisTab);
+    if (currentIndexTab?.id === thisTab.id) await activateLeftIndexTab(thisTab);
 
     // すべてのタブを閉じる
     await chrome.tabs.remove(tabIdsToClose);
@@ -1933,6 +1931,7 @@ async function createNewTabAtEndOfCurrentIndexGroup() {
 
 function setupTabContextMenu() {
   const tabList = document.getElementById("tabList");
+  const indexTabBar = document.getElementById("indexTabBar");
   const menu = document.getElementById("tabContextMenu");
   if (!tabList || !menu) return;
 
@@ -1953,14 +1952,16 @@ function setupTabContextMenu() {
     const target = event.target;
     const tabItem = target.closest?.(".tab-item");
     const isTab = tabItem && tabList.contains(tabItem);
+    const indexTabItem = target.closest?.(".index-tab");
+    const isIndexTab = indexTabItem && indexTabBar?.contains(indexTabItem);
     const isBlankTarget =
       target === tabList ||
       (target.closest?.(".empty-message") && tabList.contains(target)) ||
       target === document.body ||
       target === document.querySelector(".container");
-    if (!isTab && !isBlankTarget) return;
+    if (!isTab && !isIndexTab && !isBlankTarget) return;
 
-    if (!isTab) {
+    if (!isTab && !isIndexTab) {
       const items = tabList.querySelectorAll(".tab-item");
       const bottom = items.length
         ? items[items.length - 1].getBoundingClientRect().bottom
@@ -1969,10 +1970,12 @@ function setupTabContextMenu() {
     }
 
     event.preventDefault();
-    targetTabId = isTab ? Number(tabItem.dataset.tabId) : null;
+    targetTabId = isTab ? Number(tabItem.dataset.tabId) :
+      isIndexTab ? Number(indexTabItem.dataset.tabId) : null;
     restoreSessionId = null;
+    const context = isTab ? "tab" : isIndexTab ? "index" : "blank";
     for (const button of buttons) {
-      button.hidden = button.dataset.context !== (isTab ? "tab" : "blank");
+      button.hidden = button.dataset.context !== context;
       if (button.dataset.action === "restore") button.disabled = true;
     }
     menu.hidden = false;
@@ -1983,7 +1986,7 @@ function setupTabContextMenu() {
     menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - rect.height))}px`;
     buttons.find((button) => !button.hidden && !button.disabled)?.focus();
 
-    if (!isTab) {
+    if (context === "blank") {
       const currentGeneration = generation;
       chrome.sessions.getRecentlyClosed().then((sessions) => {
         if (generation !== currentGeneration || menu.hidden) return;
@@ -2019,6 +2022,13 @@ function setupTabContextMenu() {
         await chrome.tabs.duplicate(tabId);
       } else if (action === "close") {
         await closeTab(tabId);
+      } else if (button.dataset.context === "index") {
+        const allTabs = await queryAllTabsForContext();
+        const target = allTabs.find((tab) =>
+          tab.id === tabId && tab.url?.startsWith(chrome.runtime.getURL("tabs.html"))
+        );
+        if (!target) throw new Error("対象のIndex Tabが見つかりません");
+        await performIndexTabAction(action, target);
       }
     } catch (error) {
       console.error("コンテクストメニューの操作に失敗しました:", error);

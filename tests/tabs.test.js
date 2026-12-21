@@ -251,6 +251,11 @@ function createContextMenuFixture() {
   const targetTab = { id: 2, index: 3, windowId: 7, pinned: true, url: "https://example.com" };
   const fixture = loadTabsScript({ currentTab: indexTab, tabs: [indexTab, targetTab] });
   const tabList = createElement();
+  const indexTabBar = createElement();
+  const indexItem = createElement({ tabId: "3" });
+  indexItem.className = "index-tab";
+  indexItem.closest = (selector) => selector === ".index-tab" ? indexItem : null;
+  indexTabBar.appendChild(indexItem);
   const item = createElement({ tabId: "2" });
   item.className = "tab-item";
   item.closest = (selector) => selector === ".tab-item" ? item : null;
@@ -260,7 +265,8 @@ function createContextMenuFixture() {
   const specs = [
     ["tab", "new-tab"], ["tab", "add-index"], ["tab", "reload"],
     ["tab", "duplicate"], ["tab", "close"], ["blank", "new-tab"],
-    ["blank", "restore"],
+    ["blank", "restore"], ["index", "reload-children"], ["index", "discard-children"],
+    ["index", "close-tab"], ["index", "close-all"],
   ];
   const buttons = specs.map(([context, action]) => {
     const button = createElement({ context, action });
@@ -269,6 +275,7 @@ function createContextMenuFixture() {
     return button;
   });
   fixture.elementsById.set("tabList", tabList);
+  fixture.elementsById.set("indexTabBar", indexTabBar);
   fixture.elementsById.set("tabContextMenu", menu);
   fixture.chrome.sessions = { async getRecentlyClosed() { return []; } };
   fixture.run("setupTabContextMenu()");
@@ -283,7 +290,7 @@ function createContextMenuFixture() {
   const click = (context, action) => menu.listeners.get("click")[0]({
     target: buttons.find((button) => button.dataset.context === context && button.dataset.action === action),
   });
-  return { ...fixture, tabList, item, menu, buttons, open, click };
+  return { ...fixture, tabList, item, indexItem, menu, buttons, open, click };
 }
 
 test("tab context menu performs actions on the current target in its window", async () => {
@@ -319,7 +326,95 @@ test("context menu respects the setting and only opens in lower blank space", ()
   assert.equal(f.buttons.filter((button) => !button.hidden).length, 2);
   f.run('customContextMenu = "disabled"');
   assert.equal(f.open(f.item).prevented, false);
+  assert.equal(f.open(f.indexItem).prevented, false);
   assert.equal(f.menu.hidden, true);
+});
+
+test("index context menu matches dropdown actions except settings and the side panel", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "tabs.html"), "utf8");
+  const dropdown = html.match(/<div id="menuDropdownMenu"[\s\S]*?<\/div>/)[0];
+  const menu = html.match(/<div id="tabContextMenu"[\s\S]*?<\/div>/)[0];
+  const dropdownActions = [...dropdown.matchAll(/data-action="([^"]+)"/g)]
+    .map((match) => match[1]).filter((action) => !["settings", "toggle-sidepanel"].includes(action));
+  const indexActions = [...menu.matchAll(/data-context="index" data-action="([^"]+)"/g)]
+    .map((match) => match[1]);
+  assert.deepEqual(indexActions, dropdownActions);
+});
+
+test("index context menu applies actions to the selected group without changing the active group", async () => {
+  const f = createContextMenuFixture();
+  const tabs = [
+    { id: 1, index: 0, windowId: 7, url: "chrome-extension://test/tabs.html" },
+    { id: 2, index: 1, windowId: 7, url: "https://example.com/active" },
+    { id: 3, index: 2, windowId: 7, url: "chrome-extension://test/tabs.html?t=other" },
+    { id: 4, index: 3, windowId: 7, url: "https://example.com/child" },
+    { id: 5, index: 4, windowId: 7, url: "chrome-extension://test/tabs.html" },
+    { id: 6, index: 5, windowId: 7, url: "https://example.com/other" },
+  ];
+  const calls = [];
+  f.chrome.tabs.query = async () => tabs;
+  f.chrome.tabs.reload = async (id) => calls.push(["reload", id]);
+  f.chrome.tabs.discard = async (id) => calls.push(["discard", id]);
+  f.chrome.tabs.remove = async (id) => calls.push(["remove", Array.isArray(id) ? Array.from(id) : id]);
+  f.chrome.tabs.update = async (id) => calls.push(["activate", id]);
+  f.context.confirm = () => true;
+
+  assert.equal(f.open(f.indexItem).prevented, true);
+  assert.deepEqual(f.buttons.filter((button) => !button.hidden).map((button) => button.dataset.action),
+    ["reload-children", "discard-children", "close-tab", "close-all"]);
+  await f.click("index", "reload-children");
+  for (const action of ["discard-children", "close-tab", "close-all"]) {
+    f.open(f.indexItem);
+    await f.click("index", action);
+  }
+  assert.deepEqual(calls, [
+    ["reload", 4], ["discard", 4], ["remove", 3], ["remove", [3, 4]],
+  ]);
+});
+
+test("index context menu respects confirmation", async () => {
+  const f = createContextMenuFixture();
+  f.context.confirm = () => false;
+  f.chrome.tabs.query = async () => [
+    { id: 3, index: 0, windowId: 7, url: "chrome-extension://test/tabs.html" },
+  ];
+  let removed = false;
+  f.chrome.tabs.remove = async () => { removed = true; };
+  f.open(f.indexItem);
+  await f.click("index", "close-all");
+  assert.equal(removed, false);
+});
+
+test("index context menu closes the current group in the side panel's bound window", async () => {
+  const f = createContextMenuFixture();
+  const tabs = [
+    { id: 1, index: 0, windowId: 7, url: "chrome-extension://test/tabs.html" },
+    { id: 2, index: 1, windowId: 7, url: "https://example.com/left" },
+    { id: 3, index: 2, windowId: 7, url: "chrome-extension://test/tabs.html" },
+    { id: 4, index: 3, windowId: 7, url: "https://example.com/active" },
+    { id: 5, index: 4, windowId: 7, url: "chrome-extension://test/tabs.html" },
+  ];
+  const calls = [];
+  f.chrome.tabs.getCurrent = async () => null;
+  f.chrome.tabs.query = async (options) => {
+    calls.push(["query", { ...options }]);
+    return options.active ? [tabs[3]] : tabs;
+  };
+  f.chrome.tabs.get = async (id) => tabs.find((tab) => tab.id === id);
+  f.chrome.tabs.update = async (id) => calls.push(["activate", id]);
+  f.chrome.tabs.remove = async (ids) => calls.push(["remove", Array.from(ids)]);
+  f.chrome.windows = {
+    async getCurrent() { return { id: 7 }; },
+    async update(id) { calls.push(["focus", id]); },
+  };
+  f.context.confirm = () => true;
+  f.open(f.indexItem);
+  await f.click("index", "close-all");
+
+  assert.ok(calls.some(([type, options]) => type === "query" && options.windowId === 7));
+  assert.deepEqual(calls.filter(([type]) => type !== "query"), [
+    ["focus", 7], ["activate", 1], ["remove", [3, 4]],
+  ]);
 });
 
 test("blank menu restores the latest closed tab and ignores stale session results", async () => {

@@ -14,8 +14,9 @@ You can easily group tabs and manage them visually.
 ## Key Features
 
 - Create index pages - Display a list of tabs to the right of each index tab
-- Right-click a tab and choose "Add Index Tab" to insert one immediately to its left (Chrome 150+); the new index is pinned if the selected tab is pinned
-- Right-click a tab in the list or the space below it for tab actions and reopening closed tabs. Disable the custom menu in Settings to use the browser menu instead. The `sessions` permission is used to find and reopen recently closed tabs.
+- When the custom context menu is enabled, right-click a browser tab and choose "Add Index Tab" to insert one immediately to its left (Chrome 150+); the new index is pinned if the selected tab is pinned
+- Right-click a tab in the list or the space below it for tab actions and reopening closed tabs. The custom context menu setting applies in both the side panel and a regular Index Tab page; disabling it uses the browser menu and hides the browser-tab "Add Index Tab" item. The `sessions` permission is used to find and reopen recently closed tabs.
+- Right-click an index in the Index Tab bar to manage that index and its tabs using the custom menu.
 - Quick switching via tab bar - Switch between indexes from the tab bar at the top of the index tab
 - Drag & drop reordering - Rearrange tabs and move them between indexes with D&D
 - Shift-click to select a range from the last clicked tab (or the active or first listed tab), then drag it together; pinned tabs cannot be moved
@@ -36,8 +37,9 @@ Index Tabは、ブラウザのタブをゆるく整理・管理できるChrome�
 ## 主な機能
 
 - インデックスページを作成 - インデックスタブの右にあるタブの一覧を表示
-- タブの右クリックメニューから「Index Tabを追加」を選ぶと、そのタブのすぐ左に作成（Chrome 150以降、対象が固定タブの場合は新しいIndex Tabも固定）
-- タブ一覧や下の余白を右クリックしてタブ操作や閉じたタブの復元が可能。設定で独自メニューをオフにするとブラウザ標準メニューを使えます。`sessions`権限は最近閉じたタブの検索と復元に使用します
+- 独自メニューが有効なとき、ブラウザーのタブ右クリックメニューから「Index Tabを追加」を選ぶと、そのタブのすぐ左に作成（Chrome 150以降、対象が固定タブの場合は新しいIndex Tabも固定）
+- タブ一覧や下の余白を右クリックしてタブ操作や閉じたタブの復元が可能。独自メニュー設定はサイドパネルと通常のIndex Tabページの両方に適用され、オフにするとブラウザ標準メニューを使い、ブラウザーのタブ右クリックメニューの「Index Tabを追加」項目も非表示になります。`sessions`権限は最近閉じたタブの検索と復元に使用します
+- Index Tabバーのインデックスを右クリックすると、独自メニューからそのインデックスと配下タブを操作できます
 - タブバーで素早く切り替え - インデックスタブ上部のタブバーから各インデックスに切り替え
 - ドラッグ&ドロップで並び替え - D&Dでタブの並び替え、インデックス間の移動
 - Shiftクリックで直前にクリックしたタブ（なければアクティブなタブ、さらにない場合は一覧の先頭）から範囲選択し、まとめてドラッグ。固定タブは移動できません

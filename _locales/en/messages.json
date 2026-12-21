@@ -191,7 +191,7 @@
     "description": "Wheel behavior on tab list: scroll"
   },
   "customContextMenuLabel": {
-    "message": "Tab list right-click menu",
+    "message": "Right-click menu",
     "description": "Context menu setting label"
   },
   "customContextMenuEnabled": {

@@ -290,7 +290,7 @@
             </select>
           </div>
           <div class="setting-item">
-            <label for="customContextMenu" class="setting-label" data-i18n="customContextMenuLabel">タブ一覧の右クリックメニュー</label>
+            <label for="customContextMenu" class="setting-label" data-i18n="customContextMenuLabel">右クリックメニュー</label>
             <select id="customContextMenu" class="setting-select">
               <option value="enabled" data-i18n="customContextMenuEnabled">独自メニュー</option>
               <option value="disabled" data-i18n="customContextMenuDisabled">ブラウザ標準メニュー</option>
@@ -308,6 +308,10 @@
       <button type="button" role="menuitem" data-context="tab" data-action="close" data-i18n="closeButton">閉じる</button>
       <button type="button" role="menuitem" data-context="blank" data-action="new-tab" data-i18n="contextMenuBlankNewTab">新しいタブ</button>
       <button type="button" role="menuitem" data-context="blank" data-action="restore" data-i18n="contextMenuRestore">閉じたタブを開く</button>
+      <button type="button" role="menuitem" data-context="index" data-action="reload-children" data-i18n="reloadAllChildTabs">配下のタブをすべて再読み込み</button>
+      <button type="button" role="menuitem" data-context="index" data-action="discard-children" data-i18n="discardAllChildTabs">配下のタブをすべて休止</button>
+      <button type="button" role="menuitem" data-context="index" data-action="close-tab" data-i18n="closeThisTab">このIndex Tabを閉じる</button>
+      <button type="button" role="menuitem" data-context="index" data-action="close-all" data-i18n="closeAllTabs">このIndex Tabとすべての配下タブを閉じる</button>
     </div>
 
     <script src="tabs.js"></script>

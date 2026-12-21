@@ -6,6 +6,7 @@ const LEGACY_INDEX_TAB_COLOR_PREFIX = "tabColor_";
 const LEGACY_INDEX_TAB_TITLE_PREFIX = "tabTitle_";
 const LEGACY_INDEX_TAB_RECORD_PREFIX = "indexTab_";
 const ADD_INDEX_TAB_MENU_ID = "add-index-tab";
+const CUSTOM_CONTEXT_MENU_KEY = "customContextMenu";
 const INDEX_TAB_SNAPSHOT_KEY = "indexTabSnapshot";
 
 let snapshotTimer = null;
@@ -358,6 +359,28 @@ async function updatePanelBehavior() {
   }
 }
 
+async function updateContextMenu() {
+  if (!chrome.contextMenus.ContextType.TAB) return;
+
+  try {
+    const result = await chrome.storage.local.get(CUSTOM_CONTEXT_MENU_KEY);
+    await chrome.contextMenus.removeAll();
+    if (result[CUSTOM_CONTEXT_MENU_KEY] === "disabled") return;
+
+    chrome.contextMenus.create({
+      id: ADD_INDEX_TAB_MENU_ID,
+      title: chrome.i18n.getMessage("contextMenuAddIndexTab") || "Add Index Tab",
+      contexts: ["tab"],
+    }, () => {
+      if (chrome.runtime.lastError) {
+        console.error("Failed to create Index Tab context menu:", chrome.runtime.lastError);
+      }
+    });
+  } catch (error) {
+    console.error("Failed to update Index Tab context menu:", error);
+  }
+}
+
 // 拡張機能アイコンがクリックされたときの処理
 chrome.action.onClicked.addListener(async (tab) => {
   // サイドパネルを開く設定の場合はsetPanelBehaviorで処理されるため、
@@ -376,9 +399,11 @@ chrome.action.onClicked.addListener(async (tab) => {
 
 // ストレージの変更を監視して設定が変わったらパネルの動作を更新
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === 'local' && changes.iconClickAction) {
+  if (areaName !== "local") return;
+  if (changes.iconClickAction) {
     updatePanelBehavior();
   }
+  if (changes[CUSTOM_CONTEXT_MENU_KEY]) updateContextMenu();
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -423,27 +448,13 @@ chrome.runtime.onInstalled.addListener(async (details) => {
       saveIndexTabSnapshot({ finishRecovery: details.reason === "update" })
     ).catch(() => {});
   }
-  if (chrome.contextMenus.ContextType.TAB) {
-    try {
-      await chrome.contextMenus.removeAll();
-      chrome.contextMenus.create({
-        id: ADD_INDEX_TAB_MENU_ID,
-        title: chrome.i18n.getMessage("contextMenuAddIndexTab") || "Add Index Tab",
-        contexts: ["tab"],
-      }, () => {
-        if (chrome.runtime.lastError) {
-          console.error("Failed to create Index Tab context menu:", chrome.runtime.lastError);
-        }
-      });
-    } catch (error) {
-      console.error("Failed to initialize Index Tab context menu:", error);
-    }
-  }
+  await updateContextMenu();
   updatePanelBehavior();
   cleanupLegacyIndexTabStorage("runtime.onInstalled");
 });
 
 chrome.runtime.onStartup.addListener(() => {
+  updateContextMenu();
   updatePanelBehavior();
   cleanupLegacyIndexTabStorage("runtime.onStartup");
   scheduleIndexTabSnapshot();
