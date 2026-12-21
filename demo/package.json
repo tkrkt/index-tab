@@ -1,0 +1,24 @@
+{
+  "name": "index-tab-demo",
+  "private": true,
+  "scripts": {
+    "start": "remotion studio src/index.ts",
+    "still": "remotion still src/index.ts OpeningScene out/opening.png --frame=0",
+    "stills": "node scripts/render-stills.mjs",
+    "render": "remotion render src/index.ts RoughVideo out/rough-demo.mp4 --codec=h264",
+    "render:music": "ffmpeg -n -i out/rough-demo.mp4 -i 45524993-fireflies-electronicupbeatpositive-30-seconds-234698.mp3 -map 0:v:0 -map 1:a:0 -c:v copy -af \"atrim=duration=30,asetpts=PTS-STARTPTS,volume=-1dB,afade=t=in:st=0:d=0.5,afade=t=out:st=29.5:d=0.5\" -c:a aac -b:a 192k -t 30 -movflags +faststart out/rough-demo-with-bgm-fade.mp4",
+    "test": "node --test tests/storyboard-data.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.9.3"
+  }
+}

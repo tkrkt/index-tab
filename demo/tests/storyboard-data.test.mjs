@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { getChildren, moveGroupBefore, moveTabBefore, scenes } from "../src/storyboard-data.mjs";
+import { durationInFrames, FPS, timeline } from "../src/timeline.mjs";
+import { getBoundaryDrag, getCreationPreview, getSidePanelEnding, getSidePanelState, getWorkCamera, getWorkCut, getWorkFaceOpacity, workCutStarts, workTabAreaWidth, workTabEnd } from "../src/animation-data.mjs";
+
+const scene = (id) => {
+  const result = scenes.find((item) => item.id === id);
+  assert.ok(result, `Missing scene ${id}`);
+  return result;
+};
+const ids = (tabs) => tabs.map((tab) => tab.id);
+
+test("the rough video timeline covers 30 seconds with frame-aligned segments", () => {
+  assert.equal(timeline[0].start, 0);
+  for (let i = 0; i < timeline.length; i++) {
+    assert.ok(timeline[i].end > timeline[i].start);
+    assert.ok(Number.isInteger(timeline[i].start * FPS));
+    assert.ok(Number.isInteger(timeline[i].end * FPS));
+    if (i > 0) assert.equal(timeline[i].start, timeline[i - 1].end);
+  }
+  assert.equal(durationInFrames, 30 * FPS);
+  const groupMove = timeline.find((item) => item.id === "MoveGroup");
+  assert.ok(groupMove.end - groupMove.start <= 2);
+});
+
+test("the green boundary moves left, right, and left while updating its children", () => {
+  const tabs = scene("Scene07Green").tabs;
+  const start = getBoundaryDrag(0, tabs);
+  const left = getBoundaryDrag(1.7, tabs);
+  const right = getBoundaryDrag(3.1, tabs);
+  const end = getBoundaryDrag(4.5, tabs);
+  assert.ok(left.slot < start.slot && right.slot > start.slot && end.slot < right.slot);
+  assert.equal(getChildren(left.tabs, "green").length, 10);
+  assert.equal(getChildren(right.tabs, "green").length, 3);
+  assert.deepEqual(ids(end.tabs), ids(scene("Scene08Boundary").tabs));
+  assert.equal(getChildren(end.tabs, "green").length, 7);
+});
+test("moving an Index Tab changes its boundaries without moving its former children", () => {
+  const before = scene("Scene07Green").tabs;
+  const after = moveTabBefore(before, "green", "tab-12");
+  assert.deepEqual(ids(after), ids(scene("Scene08Boundary").tabs));
+  assert.deepEqual(ids(getChildren(after, "red")), ["tab-7", "tab-8", "tab-9", "tab-10", "tab-11"]);
+  assert.deepEqual(ids(getChildren(after, "green")), ["tab-12", "tab-13", "tab-14", "tab-15", "tab-16", "tab-17", "tab-18"]);
+});
+
+test("work cuts accelerate, then tabs push existing tabs aside under a fixed camera", () => {
+  const intervals = workCutStarts.slice(1).map((start, i) => start - workCutStarts[i]);
+  assert.ok(intervals.every((interval, i) => i === 0 || interval < intervals[i - 1]));
+  const cuts = workCutStarts.slice(0, -1).map(getWorkCut);
+  assert.deepEqual(cuts.map((cut) => cut.count), [1, 5, 10, 14]);
+  assert.deepEqual(cuts.map((cut) => cut.action), ["search", "link", "scroll", "menu"]);
+  const before = getWorkCut(4.3);
+  const during = getWorkCut(5.2);
+  const after = getWorkCut(5.85);
+  assert.equal(before.step, after.step);
+  assert.equal(before.activeTab, after.activeTab);
+  assert.ok(during.count > before.count && during.count < after.count);
+  assert.equal(after.count, 24);
+  assert.equal(after.count - before.count, 10);
+  assert.ok(after.tabWidth < before.tabWidth);
+  assert.deepEqual(getWorkCamera(4.55), getWorkCamera(6.5));
+  assert.equal(getWorkCamera(5.5).zoom, 1);
+  assert.equal(getWorkCamera(7).zoom, 0);
+  for (let frame = 137; frame <= 175; frame++) {
+    const time = frame / FPS;
+    const { zoom } = getWorkCamera(time);
+    const { count, tabWidth, lastTabWidth } = getWorkCut(time);
+    const tabEnd = 96 + (count - 1) * tabWidth + lastTabWidth;
+    assert.equal(zoom, 1);
+    assert.ok(lastTabWidth > 0 && lastTabWidth <= tabWidth);
+    assert.ok(Math.abs(tabEnd - workTabEnd) < 0.000001);
+    assert.ok(Math.abs((count - 1) * tabWidth + lastTabWidth - workTabAreaWidth) < 0.000001);
+  }
+  const crowded = timeline.find((item) => item.id === "CrowdedTabs");
+  assert.ok((6.5 - 5.85) * (crowded.end - crowded.start) / crowded.motionDuration >= 0.5);
+  assert.equal(getWorkCut(6.5).count, 24);
+  assert.equal(getWorkFaceOpacity(5.85), 1);
+  assert.equal(getWorkFaceOpacity(6.5), 1);
+});
+
+test("Index Tabs display category titles as soon as they appear", () => {
+  const created = scene("Scene04Created").tabs.find((tab) => tab.id === "blue");
+  assert.equal(created.title, "Work");
+  const indexes = scene("Scene05Indexes").tabs.filter((tab) => tab.kind === "index");
+  assert.deepEqual(indexes.map((tab) => tab.title), ["Work", "Projects", "Research", "Reading"]);
+  for (const id of ["Scene06Blue", "Scene07Green", "Scene09Group", "Scene10SidePanel"]) {
+    assert.deepEqual(scene(id).tabs.filter((tab) => tab.kind === "index").map((tab) => tab.title).sort(), indexes.map((tab) => tab.title).sort());
+  }
+});
+
+test("the selected tab changes only when the creation menu opens", () => {
+  const targetTab = scene("Scene02Crowded").activeTab;
+  const previousTab = getWorkCut(7).activeTab;
+  assert.notEqual(previousTab, targetTab);
+  assert.deepEqual(getCreationPreview(0, targetTab), { activeTab: previousTab, menu: false });
+  assert.deepEqual(getCreationPreview(0.19, targetTab), { activeTab: previousTab, menu: false });
+  assert.deepEqual(getCreationPreview(0.2, targetTab), { activeTab: targetTab, menu: true });
+});
+
+test("side panel follows the active browser tab and the selected list item", () => {
+  const tabs = scene("Scene09Group").tabs;
+  assert.deepEqual(getSidePanelState(0, tabs), { activeTab: "green", indexTab: "green" });
+  assert.deepEqual(getSidePanelState(1.7, tabs), { activeTab: "tab-1", indexTab: "blue" });
+  assert.deepEqual(getSidePanelState(3.1, tabs), { activeTab: "tab-3", indexTab: "blue" });
+  assert.ok(getChildren(tabs, "blue").some((tab) => tab.id === getSidePanelState(3.1, tabs).activeTab));
+  assert.deepEqual(getSidePanelEnding(3.8), { dragOffset: 0, logoOpacity: 0 });
+  assert.ok(getSidePanelEnding(4.05).dragOffset > 0);
+  assert.equal(getSidePanelEnding(4.05).logoOpacity, 0);
+  assert.ok(getSidePanelEnding(4.3).dragOffset > 0);
+  assert.ok(getSidePanelEnding(4.3).logoOpacity > 0);
+});
+
+test("moving an Index Tab group preserves its children and their order", () => {
+  const before = scene("Scene08Boundary").tabs;
+  const after = moveGroupBefore(before, "green", "red");
+  assert.deepEqual(ids(after), ids(scene("Scene09Group").tabs));
+  assert.deepEqual(ids(getChildren(after, "green")), ids(getChildren(before, "green")));
+  assert.deepEqual(ids(getChildren(after, "red")), ["tab-7", "tab-8", "tab-9", "tab-10", "tab-11"]);
+  assert.deepEqual(ids(scene("Scene10SidePanel").tabs), ids(after));
+});
+
+test("range calculation stops at the next Index Tab and validates the index", () => {
+  const tabs = scene("Scene06Blue").tabs;
+  assert.deepEqual(ids(getChildren(tabs, "blue")), ["tab-1", "tab-2", "tab-3", "tab-4", "tab-5", "tab-6"]);
+  assert.deepEqual(ids(getChildren(tabs, "yellow")), ["tab-19", "tab-20", "tab-21", "tab-22", "tab-23", "tab-24"]);
+  assert.throws(() => getChildren(tabs, "tab-1"), /Unknown Index Tab/);
+});
+
+test("crowded scenes retain all 24 ordinary tabs through Index Tab creation", () => {
+  for (const id of ["Scene02Crowded", "Scene04Created", "Scene05Indexes", "Scene08Boundary", "Scene09Group"]) {
+    assert.equal(scene(id).tabs.filter((tab) => tab.kind === "tab").length, 24, id);
+  }
+});
+
+test("each scene uses unique tabs and the side panel matches the active tab's group", () => {
+  for (const item of scenes.filter((item) => !item.endCard)) {
+    assert.equal(new Set(ids(item.tabs)).size, item.tabs.length, item.id);
+    assert.ok(item.tabs.some((tab) => tab.id === item.activeTab), item.id);
+    if (item.indexTab) assert.doesNotThrow(() => getChildren(item.tabs, item.indexTab));
+  }
+  const sidePanel = scene("Scene10SidePanel");
+  assert.ok(getChildren(sidePanel.tabs, sidePanel.indexTab).some((tab) => tab.id === sidePanel.activeTab));
+});
