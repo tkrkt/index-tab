@@ -19,6 +19,14 @@
     "message": "タイトルを入力",
     "description": "タイトル入力欄のプレースホルダー"
   },
+  "selectColor": {
+    "message": "色を選択",
+    "description": "色選択ボタンのツールチップ"
+  },
+  "menu": {
+    "message": "メニュー",
+    "description": "メニューボタンのツールチップ"
+  },
   "colorBlue": {
     "message": "青",
     "description": "青色"
@@ -138,6 +146,22 @@
   "settings": {
     "message": "設定",
     "description": "設定ボタンのツールチップ"
+  },
+  "themeLabel": {
+    "message": "テーマ",
+    "description": "テーマ設定のラベル"
+  },
+  "themeSystem": {
+    "message": "システム設定に合わせる",
+    "description": "システム設定に合わせるテーマ設定"
+  },
+  "themeLight": {
+    "message": "ライト",
+    "description": "ライトテーマ"
+  },
+  "themeDark": {
+    "message": "ダーク",
+    "description": "ダークテーマ"
   },
   "iconClickActionLabel": {
     "message": "拡張機能アイコンをクリックしたときの動作",

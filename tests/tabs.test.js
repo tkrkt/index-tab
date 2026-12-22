@@ -173,6 +173,18 @@ test("color picker setup does not register duplicate click handlers", async () =
   assert.equal(colorButton.listeners.get("click").length, 1);
 });
 
+test("background accent follows the selected Index Tab color", () => {
+  const f = loadTabsScript();
+  const properties = {};
+  f.document.documentElement = {
+    style: { setProperty(name, value) { properties[name] = value; } },
+  };
+  f.run('setBackgroundColor("#ea4335")');
+  assert.equal(properties["--index-tab-accent-rgb"], "234 67 53");
+  f.run('setBackgroundColor("#abc")');
+  assert.equal(properties["--index-tab-accent-rgb"], "170 187 204");
+});
+
 test("title editor setup does not register duplicate input handlers", async () => {
   const titleInput = createElement();
   const { elementsById, run } = loadTabsScript();
@@ -465,6 +477,36 @@ test("custom context menu setting persists and loads", async () => {
   await f.run("loadSettings()");
   assert.equal(select.value, "disabled");
   assert.equal(f.run("customContextMenu"), "disabled");
+});
+
+test("theme setting persists and loads", async () => {
+  const f = loadTabsScript();
+  f.document.documentElement = { dataset: {}, style: {} };
+  let systemDark = false;
+  f.context.window.matchMedia = () => ({ matches: systemDark });
+  for (const id of ["settingsModal", "settingsPopup", "closeSettingsButton", "iconClickAction", "newIndexTabColor", "tabListWheelBehavior", "customContextMenu", "theme"]) {
+    f.elementsById.set(id, createElement());
+  }
+  const saved = {};
+  f.chrome.storage.local.set = async (values) => Object.assign(saved, values);
+  f.chrome.storage.local.get = async () => saved;
+  f.run("setupSettingsPopup()");
+  const select = f.elementsById.get("theme");
+  await f.run("loadSettings()");
+  assert.equal(select.value, "system");
+  assert.equal(f.document.documentElement.dataset.theme, "light");
+  systemDark = true;
+  f.run("applyTheme()");
+  assert.equal(f.document.documentElement.dataset.theme, "dark");
+  for (const [value, expected] of [["light", "light"], ["dark", "dark"], ["system", "dark"]]) {
+    await select.listeners.get("change")[0]({ target: { value } });
+    assert.equal(saved.theme, value);
+    assert.equal(f.document.documentElement.dataset.theme, expected);
+  }
+  await select.listeners.get("change")[0]({ target: { value: "dark" } });
+  await f.run("loadSettings()");
+  assert.equal(select.value, "dark");
+  assert.equal(f.run("themeSetting"), "dark");
 });
 
 test("index tab insertion uses the selected window and preserves pinned placement", async () => {

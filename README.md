@@ -21,6 +21,7 @@ You can easily group tabs and manage them visually.
 - Drag & drop reordering - Rearrange tabs and move them between indexes with D&D
 - Shift-click to select a range from the last clicked tab (or the active or first listed tab), then drag it together; pinned tabs cannot be moved
 - Index tab group operations - Reorder tabs under an index all together
+- Choose a light or dark theme, or follow the system theme (the default) in Settings.
 - Index tabs are restored after an extension update or reload from a locally saved snapshot. The snapshot becomes available after this version has been running; incognito tabs are not saved.
 
 ---
@@ -44,6 +45,7 @@ Index Tabは、ブラウザのタブをゆるく整理・管理できるChrome�
 - ドラッグ&ドロップで並び替え - D&Dでタブの並び替え、インデックス間の移動
 - Shiftクリックで直前にクリックしたタブ（なければアクティブなタブ、さらにない場合は一覧の先頭）から範囲選択し、まとめてドラッグ。固定タブは移動できません
 - インデックスタブグループ操作 - 配下のタブをまとめて並び替え
+- 設定でライト・ダーク、またはシステム設定に合わせるテーマ（初期設定）を選択
 - 拡張機能の更新・再読み込み後、ローカルに保存した状態からインデックスタブを復旧。このバージョンの実行開始後に保存された状態が対象で、シークレットタブは保存されません
 
 ## Development / 開発

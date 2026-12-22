@@ -10,6 +10,34 @@ const TAB_LIST_WHEEL_BEHAVIOR_DEFAULT = "switchTabs"; // 新機能のデフォ�
 let tabListWheelBehavior = TAB_LIST_WHEEL_BEHAVIOR_DEFAULT;
 const CUSTOM_CONTEXT_MENU_KEY = "customContextMenu";
 let customContextMenu = "enabled";
+const THEME_KEY = "theme";
+const THEME_DEFAULT = "system";
+let themeSetting = THEME_DEFAULT;
+
+function getResolvedTheme(setting = themeSetting) {
+  if (setting === "light" || setting === "dark") return setting;
+  if (typeof window.matchMedia === "function") {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  return "light";
+}
+
+function applyTheme(setting = themeSetting) {
+  themeSetting = ["light", "dark", "system"].includes(setting) ? setting : THEME_DEFAULT;
+  if (document.documentElement) {
+    document.documentElement.dataset.theme = getResolvedTheme(themeSetting);
+    document.documentElement.style.colorScheme = getResolvedTheme(themeSetting);
+  }
+}
+
+async function loadThemeSetting() {
+  try {
+    const result = await chrome.storage.local.get(THEME_KEY);
+    applyTheme(result[THEME_KEY] || THEME_DEFAULT);
+  } catch {
+    applyTheme(THEME_DEFAULT);
+  }
+}
 
 async function loadTabListWheelBehaviorSetting() {
   try {
@@ -400,13 +428,20 @@ function setFavicon(color) {
 // 背景色を設定する関数
 function setBackgroundColor(color) {
   // 16進数カラーをRGBに変換
-  const hex = color.replace("#", "");
+  let hex = color.replace("#", "");
+  if (hex.length === 3) {
+    hex = [...hex].map((digit) => digit + digit).join("");
+  }
   const r = parseInt(hex.substring(0, 2), 16);
   const g = parseInt(hex.substring(2, 4), 16);
   const b = parseInt(hex.substring(4, 6), 16);
 
-  // 非常に薄い背景色に設定（透明度0.05）
-  document.body.style.backgroundColor = `rgba(${r}, ${g}, ${b}, 0.2)`;
+  if (document.documentElement) {
+    document.documentElement.style.setProperty("--index-tab-accent-rgb", `${r} ${g} ${b}`);
+  }
+  if (document.body?.style) {
+    document.body.style.backgroundColor = "";
+  }
 }
 
 // 色を保存する関数
@@ -856,6 +891,7 @@ function setupSettingsPopup() {
     "tabListWheelBehavior"
   );
   const customContextMenuSelect = document.getElementById("customContextMenu");
+  const themeSelect = document.getElementById("theme");
 
   if (
     !settingsModal ||
@@ -915,6 +951,13 @@ function setupSettingsPopup() {
     customContextMenu = e.target.value;
     await chrome.storage.local.set({ [CUSTOM_CONTEXT_MENU_KEY]: customContextMenu });
   });
+
+  if (themeSelect) {
+    themeSelect.addEventListener("change", async (e) => {
+      applyTheme(e.target.value);
+      await chrome.storage.local.set({ [THEME_KEY]: themeSetting });
+    });
+  }
 }
 
 // 設定を読み込む
@@ -925,6 +968,7 @@ async function loadSettings() {
     "tabListWheelBehavior"
   );
   const customContextMenuSelect = document.getElementById("customContextMenu");
+  const themeSelect = document.getElementById("theme");
 
   if (!iconClickActionSelect || !newIndexTabColorSelect || !tabListWheelBehaviorSelect || !customContextMenuSelect) return;
 
@@ -934,6 +978,7 @@ async function loadSettings() {
     "newIndexTabColor",
     TAB_LIST_WHEEL_BEHAVIOR_KEY,
     CUSTOM_CONTEXT_MENU_KEY,
+    THEME_KEY,
   ]);
   const action = result.iconClickAction || "openSidePanel"; // デフォルトはサイドパネルを開く
   const color = result.newIndexTabColor || "rotate"; // デフォルトは順番に変える
@@ -946,6 +991,11 @@ async function loadSettings() {
   tabListWheelBehavior = wheelBehavior;
   customContextMenu = result[CUSTOM_CONTEXT_MENU_KEY] || "enabled";
   customContextMenuSelect.value = customContextMenu;
+  if (themeSelect) {
+    themeSetting = result[THEME_KEY] || THEME_DEFAULT;
+    themeSelect.value = themeSetting;
+  }
+  applyTheme(result[THEME_KEY] || THEME_DEFAULT);
 }
 
 async function syncIndexTabUiFromTabUpdate(tab) {
@@ -2746,6 +2796,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     await ensureBoundWindowIdForSidePanel();
   }
 
+  await loadThemeSetting();
+  if (typeof window.matchMedia === "function") {
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleSystemThemeChange = () => {
+      if (themeSetting === "system") applyTheme("system");
+    };
+    if (typeof systemTheme.addEventListener === "function") {
+      systemTheme.addEventListener("change", handleSystemThemeChange);
+    } else if (typeof systemTheme.addListener === "function") {
+      systemTheme.addListener(handleSystemThemeChange);
+    }
+  }
+
   // 設定を事前に読み込む（ホイール動作など）
   await loadTabListWheelBehaviorSetting();
   try {
@@ -2770,6 +2833,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         const menu = document.getElementById("tabContextMenu");
         if (menu) menu.hidden = true;
       }
+    }
+    const themeChange = changes[THEME_KEY];
+    if (themeChange) {
+      applyTheme(themeChange.newValue || THEME_DEFAULT);
+      const themeSelect = document.getElementById("theme");
+      if (themeSelect) themeSelect.value = themeSetting;
     }
   });
 

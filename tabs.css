@@ -1,6 +1,21 @@
 :root {
   /* DEFAULT_COLOR (#4285f4) のRGB。JSでユーザ選択色に更新される */
   --index-tab-accent-rgb: 66 133 244;
+  --page-background: rgb(var(--index-tab-accent-rgb) / 0.2);
+  --surface-background: #ffffff;
+  --bar-background: #f0f0f0;
+  --muted-background: #e8e8e8;
+  --hover-background: #f5f5f5;
+  --hover-muted-background: #d8d8d8;
+  --border-color: #e0e0e0;
+  --border-hover: #999999;
+  --text-primary: #333333;
+  --text-muted: #666666;
+  --active-background: #e8f0fe;
+  --active-border: #4285f4;
+  --danger-text: #d32f2f;
+  --danger-background: #ffebee;
+  --shadow: rgba(0, 0, 0, 0.15);
 }
 
 body {
@@ -1036,4 +1051,213 @@ h1 {
   .index-tab-bar:has(.index-tab:nth-child(5)) .index-tab-title {
     display: none;
   }
+}
+
+:root[data-theme="dark"] {
+  --page-background: color-mix(in srgb, #202124 80%, rgb(var(--index-tab-accent-rgb)));
+  --surface-background: #292a2d;
+  --bar-background: #35363a;
+  --muted-background: #3c3d42;
+  --hover-background: #3c3d42;
+  --hover-muted-background: #45474d;
+  --border-color: #4a4b50;
+  --border-hover: #74767c;
+  --text-primary: #e8eaed;
+  --text-muted: #bdc1c6;
+  --active-background: #394b65;
+  --active-border: #8ab4f8;
+  --danger-text: #ff8a80;
+  --danger-background: #5c3030;
+  --shadow: rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page-background: color-mix(in srgb, #202124 80%, rgb(var(--index-tab-accent-rgb)));
+    --surface-background: #292a2d;
+    --bar-background: #35363a;
+    --muted-background: #3c3d42;
+    --hover-background: #3c3d42;
+    --hover-muted-background: #45474d;
+    --border-color: #4a4b50;
+    --border-hover: #74767c;
+    --text-primary: #e8eaed;
+    --text-muted: #bdc1c6;
+    --active-background: #394b65;
+    --active-border: #8ab4f8;
+    --danger-text: #ff8a80;
+    --danger-background: #5c3030;
+    --shadow: rgba(0, 0, 0, 0.45);
+  }
+  :root:not([data-theme="light"]) body {
+    color-scheme: dark;
+  }
+}
+
+body {
+  background-color: var(--page-background);
+  color: var(--text-primary);
+}
+
+.container,
+.index-tab.active,
+.index-tab-add-start,
+.index-tab-add-end,
+.toggle-sidepanel-btn,
+.menu-dropdown-button,
+.menu-dropdown-menu,
+.menu-dropdown-item,
+.tab-context-menu,
+.tab-context-menu button,
+.settings-popup,
+.setting-select,
+.color-picker-dropdown-button,
+.color-picker-dropdown-menu,
+.nav-button,
+.tab-item,
+.tab-close-button,
+.tab-add-index-button,
+.tab-add-new-button {
+  background-color: var(--surface-background);
+  color: var(--text-primary);
+  border-color: var(--border-color);
+}
+
+.index-tab-bar,
+.index-tab,
+.index-tab-favicon-placeholder,
+.tab-favicon-placeholder {
+  background-color: var(--bar-background);
+  border-color: var(--border-color);
+}
+
+.index-tab-bar-empty,
+.index-tab-bar-empty-message,
+.index-tab-title,
+.settings-header h3,
+.setting-label,
+.page-title-input,
+h1,
+.tab-title,
+.loading,
+.empty-message,
+.no-index-tab-container .empty-message,
+.tab-context-menu button:disabled {
+  color: var(--text-primary);
+}
+
+.index-tab-bar-empty,
+.index-tab-bar-empty-add-button,
+.toggle-sidepanel-btn,
+.menu-dropdown-button,
+.nav-button,
+.tab-favicon-placeholder,
+.tab-close-button,
+.tab-add-index-button,
+.tab-add-new-button,
+.loading,
+.empty-message,
+.no-index-tab-container .empty-message,
+.color-picker label {
+  color: var(--text-muted);
+}
+
+.index-tab-bar,
+.index-tab,
+.index-tab-bar-empty-add-button,
+.index-tab-add-start,
+.index-tab-add-end,
+.toggle-sidepanel-btn,
+.menu-dropdown-button,
+.menu-dropdown-item,
+.tab-context-menu,
+.settings-header,
+.setting-select,
+.nav-button,
+.color-picker-dropdown-button,
+.color-button-dropdown,
+.color-button,
+.tab-item,
+.tab-close-button,
+.tab-add-index-button,
+.tab-add-new-button {
+  border-color: var(--border-color);
+}
+
+.index-tab:hover,
+.index-tab-add-start:hover,
+.index-tab-add-end:hover,
+.toggle-sidepanel-btn:hover,
+.menu-dropdown-button:hover,
+.menu-dropdown-item:hover,
+.close-settings-button:hover,
+.nav-button:hover:not(:disabled),
+.tab-item:hover,
+.tab-context-menu button:hover,
+.tab-context-menu button:focus-visible {
+  background-color: var(--hover-background);
+}
+
+.index-tab:not(.active) {
+  background-color: var(--muted-background);
+}
+
+.index-tab.drag-over-tab,
+.tab-item.active-tab,
+.tab-item.selected-tab,
+.tab-item:active {
+  background-color: var(--active-background);
+  border-color: var(--active-border);
+}
+
+.menu-dropdown-menu,
+.tab-context-menu,
+.settings-popup,
+.container,
+.color-picker-dropdown-menu {
+  box-shadow: 0 4px 12px var(--shadow);
+}
+
+.menu-dropdown-item {
+  border-bottom-color: var(--border-color);
+}
+
+.menu-dropdown-item[data-action="close-all"],
+.tab-context-menu button[data-context="index"][data-action="close-all"] {
+  color: var(--danger-text);
+}
+
+.menu-dropdown-item[data-action="close-all"]:hover,
+.tab-context-menu button[data-context="index"][data-action="close-all"]:hover,
+.tab-context-menu button[data-context="index"][data-action="close-all"]:focus-visible,
+.tab-close-button:hover {
+  background-color: var(--danger-background);
+  border-color: var(--danger-text);
+  color: var(--danger-text);
+}
+
+.settings-header,
+.menu-dropdown-item,
+.tab-item,
+.setting-select,
+.page-title-input,
+.color-picker-dropdown-button,
+.nav-button,
+.tab-close-button,
+.tab-add-index-button,
+.tab-add-new-button {
+  border-color: var(--border-color);
+}
+
+.close-settings-button {
+  color: var(--text-muted);
+}
+
+.setting-select,
+.menu-dropdown-menu,
+.tab-context-menu,
+.settings-popup,
+.color-picker-dropdown-menu {
+  background-color: var(--surface-background);
 }

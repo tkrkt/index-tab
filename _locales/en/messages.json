@@ -19,6 +19,14 @@
     "message": "Enter title",
     "description": "Title input placeholder"
   },
+  "selectColor": {
+    "message": "Select color",
+    "description": "Color picker button tooltip"
+  },
+  "menu": {
+    "message": "Menu",
+    "description": "Menu button tooltip"
+  },
   "colorBlue": {
     "message": "Blue",
     "description": "Blue color"
@@ -138,6 +146,22 @@
   "settings": {
     "message": "Settings",
     "description": "Settings button tooltip"
+  },
+  "themeLabel": {
+    "message": "Theme",
+    "description": "Theme setting label"
+  },
+  "themeSystem": {
+    "message": "Use system theme",
+    "description": "Theme setting: follow system"
+  },
+  "themeLight": {
+    "message": "Light",
+    "description": "Light theme"
+  },
+  "themeDark": {
+    "message": "Dark",
+    "description": "Dark theme"
   },
   "iconClickActionLabel": {
     "message": "Action when clicking extension icon",
