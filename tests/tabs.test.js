@@ -13,6 +13,7 @@ function createElement(dataset = {}) {
   const listeners = new Map();
   const classes = new Set();
   const children = [];
+  let html = "";
   return {
     dataset,
     value: "",
@@ -26,8 +27,10 @@ function createElement(dataset = {}) {
       return [...classes].join(" ");
     },
     set innerHTML(value) {
+      html = value;
       children.length = 0;
     },
+    get innerHTML() { return html; },
     classList: {
       add(...names) { names.forEach((name) => classes.add(name)); },
       remove(...names) { names.forEach((name) => classes.delete(name)); },
@@ -162,15 +165,17 @@ test("notifies the background after changing the Index Tab URL", () => {
   assert.equal(messages[0].type, "index-tab-url-updated");
 });
 
-test("color picker setup does not register duplicate click handlers", async () => {
-  const colorButton = createElement({ color: "#4285f4" });
-  const { elementsBySelector, run } = loadTabsScript();
-  elementsBySelector.set(".color-button", [colorButton]);
+test("color dropdown setup does not register duplicate click handlers", async () => {
+  const { elementsById, run } = loadTabsScript();
+  for (const id of ["colorPickerDropdownButton", "colorPickerDropdownMenu", "colorIndicator"]) {
+    elementsById.set(id, createElement());
+  }
 
-  run("setupColorPicker(); setupColorPicker();");
+  run("setupColorPickerDropdown(); setupColorPickerDropdown();");
   await new Promise((resolve) => setImmediate(resolve));
 
-  assert.equal(colorButton.listeners.get("click").length, 1);
+  assert.equal(elementsById.get("colorPickerDropdownButton").listeners.get("click").length, 1);
+  assert.equal(elementsById.get("colorPickerDropdownMenu").listeners.get("click").length, 1);
 });
 
 test("background accent follows the selected Index Tab color", () => {
@@ -257,6 +262,65 @@ function createTabListFixture() {
   };
   return { ...fixture, tabs, tabList, render, item, click, drag };
 }
+
+test("search filters child tabs by title or URL and follows tab updates", async () => {
+  const f = createTabListFixture();
+  const search = createElement();
+  f.elementsById.set("tabSearch", search);
+  f.tabs[1].title = "First Example";
+  f.tabs[2].url = "https://MATCH.example/page";
+  f.tabs[3].title = "Another example";
+  f.tabs[4].url = undefined;
+
+  search.value = " ExAmPlE ";
+  await f.run("updateTabList()");
+  assert.deepEqual(f.tabList.children.map((item) => Number(item.dataset.tabId)), [2, 3, 4]);
+
+  f.tabs[1].title = "Changed";
+  f.tabs[1].url = "https://other.test";
+  await f.run("updateTabList()");
+  assert.deepEqual(f.tabList.children.map((item) => Number(item.dataset.tabId)), [3, 4]);
+
+  search.value = "missing";
+  await f.run("updateTabList()");
+  assert.match(f.tabList.innerHTML, /No matching tabs/);
+  search.value = "";
+  await f.run("updateTabList()");
+  assert.deepEqual(f.tabList.children.map((item) => Number(item.dataset.tabId)), [2, 3, 4, 5]);
+});
+
+test("search input refreshes the list and is cleared when the screen narrows", async () => {
+  const f = createTabListFixture();
+  const search = createElement();
+  const media = createElement();
+  f.elementsById.set("tabSearch", search);
+  f.context.window.matchMedia = (query) => {
+    assert.equal(query, "(max-width: 500px)");
+    return media;
+  };
+  f.run("setupTabSearch()");
+
+  search.value = "/3";
+  search.listeners.get("input")[0]();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(f.tabList.children.map((item) => Number(item.dataset.tabId)), [3]);
+
+  media.listeners.get("change")[0]({ matches: true });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(search.value, "");
+  assert.deepEqual(f.tabList.children.map((item) => Number(item.dataset.tabId)), [2, 3, 4, 5]);
+});
+
+test("hiding the header clears search instead of filtering an inaccessible list", () => {
+  const f = createTabListFixture();
+  const search = createElement();
+  search.value = "missing";
+  f.elementsById.set("tabSearch", search);
+  f.run("hideHeaderForCurrentTabList = true");
+  f.render();
+  assert.equal(search.value, "");
+  assert.equal(f.tabList.children.length, 4);
+});
 
 function createContextMenuFixture() {
   const indexTab = { id: 1, index: 0, windowId: 7, url: "chrome-extension://test/tabs.html" };

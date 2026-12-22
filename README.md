@@ -14,6 +14,7 @@ You can easily group tabs and manage them visually.
 ## Key Features
 
 - Create index pages - Display a list of tabs to the right of each index tab
+- Search child tabs by title or URL in wide layouts; the search is hidden and cleared in narrow layouts.
 - When the custom context menu is enabled, right-click a browser tab and choose "Add Index Tab" to insert one immediately to its left (Chrome 150+); the new index is pinned if the selected tab is pinned
 - Right-click a tab in the list or the space below it for tab actions and reopening closed tabs. The custom context menu setting applies in both the side panel and a regular Index Tab page; disabling it uses the browser menu and hides the browser-tab "Add Index Tab" item. The `sessions` permission is used to find and reopen recently closed tabs.
 - Right-click an index in the Index Tab bar to manage that index and its tabs using the custom menu.
@@ -38,6 +39,7 @@ Index Tabは、ブラウザのタブをゆるく整理・管理できるChrome�
 ## 主な機能
 
 - インデックスページを作成 - インデックスタブの右にあるタブの一覧を表示
+- 画面が広いときは、配下のタブをタイトルやURLで検索できます。画面が狭いときは検索欄を非表示にし、検索条件を解除します
 - 独自メニューが有効なとき、ブラウザーのタブ右クリックメニューから「Index Tabを追加」を選ぶと、そのタブのすぐ左に作成（Chrome 150以降、対象が固定タブの場合は新しいIndex Tabも固定）
 - タブ一覧や下の余白を右クリックしてタブ操作や閉じたタブの復元が可能。独自メニュー設定はサイドパネルと通常のIndex Tabページの両方に適用され、オフにするとブラウザ標準メニューを使い、ブラウザーのタブ右クリックメニューの「Index Tabを追加」項目も非表示になります。`sessions`権限は最近閉じたタブの検索と復元に使用します
 - Index Tabバーのインデックスを右クリックすると、独自メニューからそのインデックスと配下タブを操作できます

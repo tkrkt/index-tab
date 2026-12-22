@@ -245,6 +245,11 @@ function initI18n() {
     }
   });
 
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
+    const message = chrome.i18n.getMessage(element.getAttribute("data-i18n-aria-label"));
+    if (message) element.setAttribute("aria-label", message);
+  });
+
   // ページタイトルを翻訳
   const pageTitle = chrome.i18n.getMessage("pageTitle");
   if (pageTitle) {
@@ -483,16 +488,6 @@ function updateColorUI(color) {
   // 背景色を変更
   setBackgroundColor(color);
 
-  // 通常のカラーピッカーのアクティブ状態を更新
-  const colorButtons = document.querySelectorAll(".color-button");
-  colorButtons.forEach((btn) => {
-    if (btn.dataset.color === color) {
-      btn.classList.add("active");
-    } else {
-      btn.classList.remove("active");
-    }
-  });
-
   // ドロップダウンのカラーピッカーのアクティブ状態を更新
   const colorButtonsDropdown = document.querySelectorAll(
     ".color-button-dropdown"
@@ -520,34 +515,6 @@ function applyColorUIIfChanged(color) {
   lastAppliedIndexTabColor = color;
 }
 
-// 色選択ボタンのセットアップ
-let colorPickerInitialized = false;
-
-function setupColorPicker() {
-  if (colorPickerInitialized) return;
-  colorPickerInitialized = true;
-
-  const colorButtons = document.querySelectorAll(".color-button");
-
-  // 初期色を読み込んでUIを設定
-  loadColor().then((savedColor) => {
-    applyColorUIIfChanged(savedColor);
-  });
-
-  // 各ボタンにクリックイベントを設定
-  colorButtons.forEach((button) => {
-    button.addEventListener("click", async () => {
-      const color = button.dataset.color;
-
-      // UIを更新
-      applyColorUIIfChanged(color);
-
-      // 色を保存
-      await saveColor(color);
-    });
-  });
-}
-
 // カラーピッカードロップダウンのセットアップ
 let colorPickerDropdownInitialized = false;
 
@@ -555,8 +522,6 @@ function setupColorPickerDropdown() {
   const dropdownButton = document.getElementById("colorPickerDropdownButton");
   const dropdownMenu = document.getElementById("colorPickerDropdownMenu");
   const colorIndicator = document.getElementById("colorIndicator");
-  const colorButtons = document.querySelectorAll(".color-button-dropdown");
-
   if (!dropdownButton || !dropdownMenu || !colorIndicator) return;
 
   // 初期色を読み込んで表示
@@ -2357,12 +2322,25 @@ function displayTabs(tabs) {
     tabs = [];
   }
 
+  const searchInput = document.getElementById("tabSearch");
+  if (hideHeaderForCurrentTabList && searchInput) searchInput.value = "";
+  const search = searchInput?.value.trim().toLowerCase() || "";
+  const hasTabs = tabs.length > 0;
+  if (search) {
+    tabs = tabs.filter((tab) =>
+      (tab.title || "").toLowerCase().includes(search) ||
+      (tab.url || "").toLowerCase().includes(search)
+    );
+  }
+
   const visibleIds = new Set(tabs.filter((tab) => !tab.pinned).map((tab) => tab.id));
   selectedTabIds = new Set([...selectedTabIds].filter((id) => visibleIds.has(id)));
   if (!visibleIds.has(selectionAnchorId)) selectionAnchorId = null;
 
   if (tabs.length === 0) {
-    const emptyMessage = chrome.i18n.getMessage("emptyMessage");
+    const emptyMessage = search && hasTabs
+      ? chrome.i18n.getMessage("noSearchResults") || "No matching tabs"
+      : chrome.i18n.getMessage("emptyMessage");
     tabListElement.innerHTML = `<p class="empty-message">${emptyMessage}</p>`;
     return;
   }
@@ -2575,6 +2553,20 @@ function displayTabs(tabs) {
     }
 
     tabListElement.appendChild(tabItem);
+  });
+}
+
+function setupTabSearch() {
+  const search = document.getElementById("tabSearch");
+  if (!search) return;
+
+  search.addEventListener("input", () => scheduleUpdateTabList(0));
+  const narrowScreen = window.matchMedia("(max-width: 500px)");
+  narrowScreen.addEventListener("change", (event) => {
+    if (event.matches && search.value) {
+      search.value = "";
+      scheduleUpdateTabList(0);
+    }
   });
 }
 
@@ -2845,11 +2837,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   // i18n初期化
   initI18n();
 
-  // 色選択機能のセットアップ
-  setupColorPicker();
-
-  // カラーピッカードロップダウンのセットアップ（サイドパネル用）
+  // カラーピッカードロップダウンのセットアップ
   setupColorPickerDropdown();
+
+  setupTabSearch();
 
   // tabListの下側余白ダブルクリックで末尾に新規タブを追加
   setupAddNewTabOnTabListBlankDblClick();

@@ -16,6 +16,10 @@
   --danger-text: #d32f2f;
   --danger-background: #ffebee;
   --shadow: rgba(0, 0, 0, 0.15);
+  --search-background: #f3f3f3;
+  --search-border: #e8e8e8;
+  --search-icon: #666666;
+  --search-placeholder: #757575;
 }
 
 body {
@@ -260,8 +264,8 @@ body {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
-  gap: 20px;
-  flex-wrap: wrap;
+  gap: 12px;
+  flex-wrap: nowrap;
   padding: 20px 20px 0 20px;
 }
 
@@ -525,7 +529,8 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-grow: 1;
+  flex: 1 1 150px;
+  min-width: 150px;
 }
 
 .nav-button {
@@ -563,7 +568,7 @@ body {
   margin: 0;
   outline: none;
   font-family: inherit;
-  min-width: 150px;
+  min-width: 0;
   max-width: 400px;
   flex-grow: 1;
   border-bottom: 2px solid rgba(0, 0, 0, 0.05);
@@ -581,7 +586,8 @@ h1 {
 
 .color-picker-dropdown {
   position: relative;
-  display: none; /* 通常Tabでは非表示 */
+  display: inline-block;
+  flex-shrink: 0;
 }
 
 .color-picker-dropdown-button {
@@ -652,36 +658,40 @@ h1 {
   border-width: 3px;
 }
 
-.color-picker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.tab-search-wrapper {
+  position: relative;
+  width: 200px;
+  min-width: 100px;
 }
 
-.color-picker label {
-  font-size: 14px;
-  color: #666;
+.tab-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--search-icon);
+  pointer-events: none;
 }
 
-.color-button {
-  width: 28px;
-  height: 28px;
-  border: 2px solid #e0e0e0;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: transform 0.2s, border-color 0.2s;
-  padding: 0;
+.tab-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 38px;
+  border: 1px solid var(--search-border);
+  border-radius: 999px;
+  background-color: var(--search-background);
+  color: var(--text-primary);
+  font: inherit;
 }
 
-.color-button:hover {
-  transform: scale(1.1);
-  border-color: #999;
+.tab-search::placeholder {
+  color: var(--search-placeholder);
 }
 
-.color-button.active {
-  border-color: #333;
-  border-width: 3px;
-  transform: scale(1.15);
+.tab-search:focus {
+  outline: 2px solid var(--active-border);
+  outline-offset: -2px;
 }
 
 .tab-list {
@@ -975,12 +985,8 @@ h1 {
     flex-shrink: 0;
   }
 
-  .color-picker {
+  .tab-search-wrapper {
     display: none;
-  }
-
-  .color-picker-dropdown {
-    display: inline-block;
   }
 
   /* サイドパネル切替メニュー項目を非表示にする */
@@ -1074,6 +1080,10 @@ h1 {
   --danger-text: #ff8a80;
   --danger-background: #5c3030;
   --shadow: rgba(0, 0, 0, 0.45);
+  --search-background: #353535;
+  --search-border: #4a4a4a;
+  --search-icon: #b6b6b6;
+  --search-placeholder: #b6b6b6;
   color-scheme: dark;
 }
 
@@ -1094,6 +1104,10 @@ h1 {
     --danger-text: #ff8a80;
     --danger-background: #5c3030;
     --shadow: rgba(0, 0, 0, 0.45);
+    --search-background: #353535;
+    --search-border: #4a4a4a;
+    --search-icon: #b6b6b6;
+    --search-placeholder: #b6b6b6;
   }
   :root:not([data-theme="light"]) body {
     color-scheme: dark;
@@ -1160,8 +1174,7 @@ h1,
 .tab-add-new-button,
 .loading,
 .empty-message,
-.no-index-tab-container .empty-message,
-.color-picker label {
+.no-index-tab-container .empty-message {
   color: var(--text-muted);
 }
 
@@ -1179,7 +1192,6 @@ h1,
 .nav-button,
 .color-picker-dropdown-button,
 .color-button-dropdown,
-.color-button,
 .tab-item,
 .tab-close-button,
 .tab-add-index-button,

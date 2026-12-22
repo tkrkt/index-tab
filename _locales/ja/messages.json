@@ -19,6 +19,14 @@
     "message": "タイトルを入力",
     "description": "タイトル入力欄のプレースホルダー"
   },
+  "searchTabs": {
+    "message": "タブを検索",
+    "description": "タブ検索欄のラベルとプレースホルダー"
+  },
+  "noSearchResults": {
+    "message": "一致するタブがありません",
+    "description": "検索に一致するタブがない場合のメッセージ"
+  },
   "selectColor": {
     "message": "色を選択",
     "description": "色選択ボタンのツールチップ"

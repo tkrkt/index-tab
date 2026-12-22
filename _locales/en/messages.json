@@ -19,6 +19,14 @@
     "message": "Enter title",
     "description": "Title input placeholder"
   },
+  "searchTabs": {
+    "message": "Search tabs",
+    "description": "Tab search field label and placeholder"
+  },
+  "noSearchResults": {
+    "message": "No matching tabs",
+    "description": "Message when no tabs match the search"
+  },
   "selectColor": {
     "message": "Select color",
     "description": "Color picker button tooltip"
