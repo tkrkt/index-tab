@@ -33,9 +33,9 @@ export function getWorkCut(time) {
     count,
     tabWidth,
     lastTabWidth: tabWidth * (effectiveCount - count + 1),
-    activeTab: `tab-${step === 3 ? 14 : count}`,
-    variant: [1, 2, 3, 1][step],
-    action: actions[step],
+    activeTab: `tab-${count}`,
+    variant: step === 3 && count > 14 ? [2, 3, 1][(count - 15) % 3] : [1, 2, 3, 1][step],
+    action: step === 3 && count > 14 ? actions[(count - 14) % 3] : actions[step],
   };
 }
 
@@ -74,6 +74,7 @@ export function getSidePanelOpening(time) {
     opacity: ease(time, 0, 0.2),
     click: time >= 0.8 ? 1 - ease(time, 0.8, 1.1) : 0,
     panelProgress: ease(time, 0.8, 1.55),
+    bracketOpacity: 1 - ease(time, 0.1, 0.75),
     sceneTime: Math.max(0, (time - 1) * 5.5 / 4.5),
   };
 }
@@ -103,7 +104,7 @@ export function moveTabToIndex(tabs, id, index) {
 export function getBoundaryDrag(time, tabs) {
   const start = tabs.findIndex((tab) => tab.id === "green");
   if (start < 0) throw new Error("Missing green Index Tab");
-  const left = moveTabBefore(tabs, "green", "tab-9").findIndex((tab) => tab.id === "green");
+  const left = moveTabBefore(tabs, "green", "tab-10").findIndex((tab) => tab.id === "green");
   const right = moveTabBefore(tabs, "green", "tab-16").findIndex((tab) => tab.id === "green");
   const end = moveTabBefore(tabs, "green", "tab-12").findIndex((tab) => tab.id === "green");
   let slot;

@@ -68,10 +68,11 @@ export const RoughVideo = ({ startFrame = 0 }: { startFrame?: number }) => {
   let tabMove: { from: StoryScene["tabs"]; progress: number; movingIds: string[] } | undefined;
   let listProgress = 1;
   let bracketProgress = 1;
+  let bracketOpacity = 1;
   let panelWidth: number | undefined;
   let boundarySlot: number | undefined;
   let indexDrag: { from: StoryScene["tabs"]; progress: number } | undefined;
-  let workPage: { variant: number; action: "search" | "link" | "scroll" | "menu"; progress: number; highlighted: boolean; click: number } | undefined;
+  let workPage: { variant: number; action: "search" | "link" | "scroll" | "menu"; progress: number; highlighted: boolean; click: number; rapid?: boolean } | undefined;
   let contentVariant = 0;
   let cursorClick: number | undefined;
   let tabWidth: number | undefined;
@@ -83,7 +84,7 @@ export const RoughVideo = ({ startFrame = 0 }: { startFrame?: number }) => {
     current = { ...crowded, tabs: crowded.tabs.slice(0, cut.count), activeTab: cut.activeTab };
     tabWidth = cut.step === 3 ? cut.tabWidth : undefined;
     lastTabWidth = cut.step === 3 ? cut.lastTabWidth : undefined;
-    workPage = { variant: cut.variant, action: cut.action, progress: ease(cut.local, 0.55, 0.95), highlighted: cut.local >= 0.62, click: cut.action !== "scroll" && cut.local >= 0.65 ? 1 - ease(cut.local, 0.65, 0.95) : 0 };
+    workPage = { variant: cut.variant, action: cut.action, progress: ease(cut.local, 0.55, 0.95), highlighted: cut.local >= 0.62, click: cut.action !== "scroll" && cut.local >= 0.65 ? 1 - ease(cut.local, 0.65, 0.95) : 0, rapid: cut.step === 3 && cut.count > 14 };
     const progress = ease(cut.local, 0.1, 0.62);
     const target = cut.action === "search" ? { x: 600, y: 352 } :
       cut.action === "menu" ? { x: 1280, y: 210 } :
@@ -150,7 +151,8 @@ export const RoughVideo = ({ startFrame = 0 }: { startFrame?: number }) => {
     const ending = getSidePanelEnding(panelTime);
     const tabs = ending.dropped ? moveTabBefore(moved.tabs, "tab-3", "yellow") : moved.tabs;
     const state = getSidePanelState(panelTime, tabs);
-    current = { ...moved, tabs, ...state, sidePanel: true, bracket: false, dragging: false };
+    current = { ...moved, tabs, ...state, sidePanel: true, bracket: opening.bracketOpacity > 0, dragging: false };
+    bracketOpacity = opening.bracketOpacity;
     panelWidth = 440 * opening.panelProgress;
     contentVariant = state.activeTab === "tab-3" ? 1 : 0;
     const toBrowserTab = ease(panelTime, 0.8, 1.7);
@@ -188,7 +190,7 @@ export const RoughVideo = ({ startFrame = 0 }: { startFrame?: number }) => {
         transform: `translateY(${(1 - openingProgress) * 35}px) scale(${camera.scale})`,
         transformOrigin: "top left",
       }}>
-        <BrowserWindow scene={current} animation={{ cursor, tabMove, bracketProgress, listProgress, panelWidth, boundarySlot, indexDrag, workPage, contentVariant, cursorClick, tabWidth, lastTabWidth, listDrag }} />
+        <BrowserWindow scene={current} animation={{ cursor, tabMove, bracketProgress, bracketOpacity, listProgress, panelWidth, boundarySlot, indexDrag, workPage, contentVariant, cursorClick, tabWidth, lastTabWidth, listDrag }} />
       </div>
       {segment.id === "CrowdedTabs" && <WorriedFace opacity={getWorkFaceOpacity(time)} />}
       {segment.id === "SidePanel" && <EndLogo opacity={logoOpacity} />}

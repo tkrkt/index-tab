@@ -72,13 +72,13 @@ const PageContent = ({ compact = false, variant = 0 }: { compact?: boolean; vari
   </div>
 );
 
-type WorkPageState = { variant: number; action: "search" | "link" | "scroll" | "menu"; progress: number; highlighted: boolean; click: number };
+type WorkPageState = { variant: number; action: "search" | "link" | "scroll" | "menu"; progress: number; highlighted: boolean; click: number; rapid?: boolean };
 
-const WorkPage = ({ variant, action, progress, highlighted }: WorkPageState) => (
-  <div style={{ padding: "60px 105px", flex: 1, position: "relative", background: "#fff", fontFamily: "Arial, sans-serif", overflow: "hidden" }}>
-    <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 52 }}>
-      <div style={{ width: 30, height: 30, borderRadius: 9, background: "#cfd6dd" }} />
-      <Bar width={112} height={13} />
+const WorkPage = ({ variant, action, progress, highlighted, rapid = false }: WorkPageState) => (
+  <div style={{ padding: rapid ? "38px 105px" : "60px 105px", flex: 1, position: "relative", background: "#fff", fontFamily: "Arial, sans-serif", overflow: "hidden" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: rapid ? 24 : 52 }}>
+      <div style={{ width: 30, height: 30, borderRadius: rapid && variant === 2 ? 15 : 9, background: rapid ? ["#cddce9", "#d9d4e4", "#d1dfd7"][variant - 1] : "#cfd6dd" }} />
+      <Bar width={rapid ? [150, 90, 195][variant - 1] : 112} height={13} />
       <div style={{ flex: 1 }} />
       <Bar width={65} height={10} />
       <Bar width={65} height={10} />
@@ -138,7 +138,7 @@ const IndexPage = ({ scene, compact = false, animation }: { scene: StoryScene; c
   return (
     <div style={{ flex: 1, minWidth: 0, padding: compact ? "8px 8px 0" : 24, background: `linear-gradient(${selected.color}33, ${selected.color}33), #fff`, overflow: "hidden", boxSizing: "border-box", fontFamily: "Arial, sans-serif" }}>
       <div style={{ maxWidth: INDEX_PAGE_WIDTH, maxHeight: "100%", height: compact ? "100%" : undefined, margin: "0 auto", background: "#fff", borderRadius: "10px", overflow: "hidden", boxShadow: "0 3px 12px rgba(0, 0, 0, 0.1)" }}>
-      <div style={{ display: "flex", height: compact ? 54 : 62, background: "#f1f3f4", borderBottom: "1px solid #e3e6e9", paddingLeft: compact ? 4 : 20 }}>
+      <div style={{ display: "flex", alignItems: "flex-end", height: compact ? 54 : 62, background: "#f1f3f4", boxShadow: "inset 0 -1px #e3e6e9", paddingLeft: compact ? 4 : 20 }}>
         {indexes.map((tab) => {
           if (tab.kind !== "index") return null;
           const active = tab.id === selected.id;
@@ -154,26 +154,34 @@ const IndexPage = ({ scene, compact = false, animation }: { scene: StoryScene; c
               display: "flex", alignItems: "center", gap: compact ? 6 : 12,
               minWidth: 0, padding: compact ? "0 9px" : "0 20px",
               width: !compact && animation ? INDEX_TAB_WIDTH : undefined, boxSizing: "border-box", flexShrink: 0,
-              background: dropTarget ? `${tab.color}55` : active ? "#fff" : "transparent", borderRight: "1px solid #e4e6e8",
+              height: compact ? 48 : 54, borderRadius: "12px 12px 0 0",
+              background: dropTarget ? `${tab.color}55` : active ? "#fff" : "transparent",
+              borderTop: active ? "1px solid #e0e3e6" : "1px solid transparent",
+              borderLeft: active ? "1px solid #e0e3e6" : "1px solid transparent",
+              borderRight: active ? "1px solid #e0e3e6" : "1px solid transparent", marginBottom: active ? -1 : 0,
               transform: drag ? `translate(${dragX}px, ${dragY}px)` : scene.dragging && active ? "translateY(-9px)" : undefined,
               boxShadow: (scene.dragging || drag) && active ? "0 5px 16px #00000018" : undefined,
-              position: "relative", zIndex: active && drag ? 2 : undefined,
+              position: "relative", zIndex: active ? 2 : undefined,
             }}>
               <IndexIcon color={tab.color} size={compact ? 17 : 22} />
-              {!compact && <span style={{ fontSize: 18, color: "#555e66", whiteSpace: "nowrap" }}>{tab.title}</span>}
-              <span style={{ background: tab.color, color: "#fff", borderRadius: 12, fontSize: compact ? 13 : 15, padding: "2px 8px" }}>{getChildren(scene.tabs, tab.id).length}</span>
+              {!compact && <span style={{ fontSize: 18, color: "#555e66", whiteSpace: "nowrap", flex: 1 }}>{tab.title}</span>}
+              <span style={{ background: tab.color, color: "#fff", borderRadius: 12, fontSize: compact ? 13 : 15, padding: "2px 8px", minWidth: 20, textAlign: "center" }}>{getChildren(scene.tabs, tab.id).length}</span>
             </div>
           );
         })}
         <span style={{ alignSelf: "center", paddingLeft: 16, color: "#9ba1a7", fontSize: 23 }}>+</span>
       </div>
       <div style={{ padding: compact ? "22px 18px" : "26px 30px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, paddingBottom: 22, borderBottom: "1px solid #eceef0" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, paddingBottom: 16, borderBottom: "1px solid #eceef0" }}>
           <span style={{ fontSize: compact ? 23 : 30, fontWeight: 600, color: "#343a40", flex: 1 }}>{selected.title}</span>
-          {(compact ? [selected.color] : ["#4285f4", "#ea4335", "#34a853", "#fbbc04", "#9334e6", "#ff6d01", "#46bdc6", "#f439a0", "#666666"]).map((color) => (
-            <div key={color} style={{ width: compact ? 18 : 21, height: compact ? 18 : 21, borderRadius: 5, background: color, outline: color === selected.color ? "2px solid #525b64" : undefined, outlineOffset: 2 }} />
-          ))}
-          <span style={{ color: "#899198", marginLeft: 12, fontSize: 22 }}>⌄</span>
+          {!compact && <div style={{ width: 235, height: 38, border: "1px solid #e4e6e8", borderRadius: 20, background: "#f3f3f3", display: "flex", alignItems: "center", gap: 10, padding: "0 14px", boxSizing: "border-box", color: "#757575", fontSize: 15 }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#777" strokeWidth="2"><circle cx="10" cy="10" r="6" /><path d="m15 15 5 5" /></svg>
+            <span>Search tabs</span>
+          </div>}
+          <div style={{ width: 34, height: 34, border: "2px solid #e0e0e0", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <div style={{ width: 21, height: 21, borderRadius: 4, background: selected.color }} />
+          </div>
+          <span style={{ width: 34, height: 34, border: "1px solid #e0e0e0", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", color: "#899198", fontSize: 22, flexShrink: 0 }}>⌄</span>
         </div>
         <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 8, paddingTop: 18, paddingLeft: animation && scene.bracket && !compact ? 24 : 0, maxHeight: compact ? 402 : 444, overflow: "hidden", boxSizing: "border-box" }}>
           {animation && scene.bracket && !compact && children.length > 0 && (() => {
@@ -183,7 +191,7 @@ const IndexPage = ({ scene, compact = false, animation }: { scene: StoryScene; c
             const height = Math.max(12, Math.min(7, rangeSize) * 62 - 8);
             const progress = animation.bracketProgress ?? 1;
             return (
-              <svg width="20" height={height} style={{ position: "absolute", top: 18, left: 0, overflow: "visible" }}>
+              <svg width="20" height={height} style={{ position: "absolute", top: 18, left: 0, overflow: "visible", opacity: animation.bracketOpacity ?? 1 }}>
                 <path d={`M 17 2 H 5 V ${height - 2} H 17`} pathLength={1} strokeDasharray="1" strokeDashoffset={1 - progress} fill="none" stroke={selected.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             );

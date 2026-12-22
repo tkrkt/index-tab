@@ -31,10 +31,15 @@ test("the green boundary moves left, right, and left while updating its children
   const right = getBoundaryDrag(3.1, tabs);
   const end = getBoundaryDrag(4.5, tabs);
   assert.ok(left.slot < start.slot && right.slot > start.slot && end.slot < right.slot);
-  assert.equal(getChildren(left.tabs, "green").length, 10);
+  assert.equal(getChildren(left.tabs, "green").length, 9);
   assert.equal(getChildren(right.tabs, "green").length, 3);
   assert.deepEqual(ids(end.tabs), ids(scene("Scene08Boundary").tabs));
   assert.equal(getChildren(end.tabs, "green").length, 7);
+  const segment = timeline.find((item) => item.id === "MoveBoundary");
+  for (let frame = 0; frame < (segment.end - segment.start) * FPS; frame++) {
+    const time = frame / FPS * segment.motionDuration / (segment.end - segment.start);
+    assert.ok(getChildren(getBoundaryDrag(time, tabs).tabs, "green").length <= 9);
+  }
 });
 test("moving an Index Tab changes its boundaries without moving its former children", () => {
   const before = scene("Scene07Green").tabs;
@@ -54,7 +59,8 @@ test("work cuts accelerate, then tabs push existing tabs aside under a fixed cam
   const during = getWorkCut(5.2);
   const after = getWorkCut(5.85);
   assert.equal(before.step, after.step);
-  assert.equal(before.activeTab, after.activeTab);
+  assert.equal(before.activeTab, "tab-14");
+  assert.equal(after.activeTab, "tab-24");
   assert.ok(during.count > before.count && during.count < after.count);
   assert.equal(after.count, 24);
   assert.equal(after.count - before.count, 10);
@@ -77,6 +83,21 @@ test("work cuts accelerate, then tabs push existing tabs aside under a fixed cam
   assert.equal(getWorkCut(6.5).count, 24);
   assert.equal(getWorkFaceOpacity(5.85), 1);
   assert.equal(getWorkFaceOpacity(6.5), 1);
+});
+
+test("each newly opened tab becomes active and displays different content", () => {
+  const crowded = timeline.find((item) => item.id === "CrowdedTabs");
+  const cuts = [];
+  for (let frame = 0; frame < (crowded.end - crowded.start) * FPS; frame++) {
+    const time = frame / FPS * crowded.motionDuration / (crowded.end - crowded.start);
+    const cut = getWorkCut(time);
+    if (time >= 4.3 && (!cuts.length || cut.count !== cuts.at(-1).count)) cuts.push(cut);
+  }
+  assert.deepEqual(cuts.map((cut) => cut.count), Array.from({ length: 11 }, (_, i) => i + 14));
+  for (let i = 0; i < cuts.length; i++) {
+    assert.equal(cuts[i].activeTab, `tab-${cuts[i].count}`);
+    if (i > 0) assert.notEqual(cuts[i].variant, cuts[i - 1].variant);
+  }
 });
 
 test("Index Tabs display category titles as soon as they appear", () => {
@@ -120,6 +141,9 @@ test("the side panel opens only after the extension icon is clicked", () => {
   assert.deepEqual({ x: before.x, y: before.y }, extensionIconPosition);
   assert.equal(before.panelProgress, 0);
   assert.equal(before.click, 0);
+  assert.equal(getSidePanelOpening(0).bracketOpacity, 1);
+  assert.ok(getSidePanelOpening(0.4).bracketOpacity > 0 && getSidePanelOpening(0.4).bracketOpacity < 1);
+  assert.equal(before.bracketOpacity, 0);
   const clicked = getSidePanelOpening(0.8);
   assert.equal(clicked.click, 1);
   assert.equal(clicked.panelProgress, 0);
