@@ -152,6 +152,9 @@ export const RoughVideo = ({ startFrame = 0 }: { startFrame?: number }) => {
     const tabs = ending.dropped ? moveTabBefore(moved.tabs, "tab-3", "yellow") : moved.tabs;
     const state = getSidePanelState(panelTime, tabs);
     current = { ...moved, tabs, ...state, sidePanel: true, bracket: opening.bracketOpacity > 0, dragging: false };
+    if (ending.dropped && ending.tabMoveProgress < 1) {
+      tabMove = { from: moved.tabs, progress: ending.tabMoveProgress, movingIds: ["tab-3"] };
+    }
     bracketOpacity = opening.bracketOpacity;
     panelWidth = 440 * opening.panelProgress;
     contentVariant = state.activeTab === "tab-3" ? 1 : 0;

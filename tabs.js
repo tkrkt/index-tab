@@ -1999,7 +1999,7 @@ function setupTabContextMenu() {
     const rect = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - rect.width))}px`;
     menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - rect.height))}px`;
-    buttons.find((button) => !button.hidden && !button.disabled)?.focus();
+    menu.focus();
 
     if (context === "blank") {
       const currentGeneration = generation;
@@ -2067,7 +2067,10 @@ function setupTabContextMenu() {
     const available = buttons.filter((button) => !button.hidden && !button.disabled);
     const current = available.indexOf(document.activeElement);
     const direction = event.key === "ArrowDown" ? 1 : -1;
-    available[(current + direction + available.length) % available.length]?.focus();
+    const next = current === -1
+      ? (direction === 1 ? 0 : available.length - 1)
+      : (current + direction + available.length) % available.length;
+    available[next]?.focus();
   }, true);
   window.addEventListener("blur", closeMenu);
   window.addEventListener("resize", closeMenu);

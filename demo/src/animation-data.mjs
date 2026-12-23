@@ -61,7 +61,8 @@ export function getSidePanelEnding(time) {
   return {
     dragProgress: ease(time, 3.55, 4.35),
     dropped: time >= 4.35,
-    logoOpacity: ease(time, 4.65, 5.3),
+    tabMoveProgress: ease(time, 4.35, 5),
+    logoOpacity: ease(time, 5.05, 5.48),
   };
 }
 

@@ -152,7 +152,7 @@ const IndexPage = ({ scene, compact = false, animation }: { scene: StoryScene; c
           return (
             <div key={tab.id} style={{
               display: "flex", alignItems: "center", gap: compact ? 6 : 12,
-              minWidth: 0, padding: compact ? "0 9px" : "0 20px",
+              minWidth: 0, padding: compact ? "0 9px" : "0 16px",
               width: !compact && animation ? INDEX_TAB_WIDTH : undefined, boxSizing: "border-box", flexShrink: 0,
               height: compact ? 48 : 54, borderRadius: "12px 12px 0 0",
               background: dropTarget ? `${tab.color}55` : active ? "#fff" : "transparent",
@@ -164,8 +164,8 @@ const IndexPage = ({ scene, compact = false, animation }: { scene: StoryScene; c
               position: "relative", zIndex: active ? 2 : undefined,
             }}>
               <IndexIcon color={tab.color} size={compact ? 17 : 22} />
-              {!compact && <span style={{ fontSize: 18, color: "#555e66", whiteSpace: "nowrap", flex: 1 }}>{tab.title}</span>}
-              <span style={{ background: tab.color, color: "#fff", borderRadius: 12, fontSize: compact ? 13 : 15, padding: "2px 8px", minWidth: 20, textAlign: "center" }}>{getChildren(scene.tabs, tab.id).length}</span>
+              {!compact && <span style={{ fontSize: 18, color: "#555e66", whiteSpace: "nowrap", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{tab.title}</span>}
+              <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxSizing: "content-box", background: tab.color, color: "#fff", borderRadius: 12, fontSize: compact ? 13 : 15, padding: "2px 6px", minWidth: 20 }}>{getChildren(scene.tabs, tab.id).length}</span>
             </div>
           );
         })}
@@ -249,8 +249,8 @@ export const BrowserWindow = ({ scene, animation }: { scene: StoryScene; animati
           <path d={`M 2 28 V 12 Q 2 5 9 5 H ${bracketWidth - 9} Q ${bracketWidth - 2} 5 ${bracketWidth - 2} 12 V 28`} pathLength={1} strokeDasharray="1" strokeDashoffset={1 - (animation?.bracketProgress ?? 1)} fill="none" stroke={selected.color} strokeWidth="4" strokeLinecap="round" />
         </svg>
       )}
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", border: "1px solid #dfe2e5", borderRadius: 20, overflow: animation?.indexDrag ? "visible" : "hidden", background: "#fff", boxShadow: "0 30px 80px rgba(43, 52, 62, 0.12), 0 4px 16px rgba(43, 52, 62, 0.06)" }}>
-        <div style={{ height: 62, flexShrink: 0, display: "flex", alignItems: "end", padding: "0 20px", borderRadius: animation?.indexDrag ? "20px 20px 0 0" : undefined, background: "#eceef0" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", border: "1px solid #dfe2e5", borderRadius: 20, overflow: animation?.tabMove ? "visible" : "hidden", background: "#fff", boxShadow: "0 30px 80px rgba(43, 52, 62, 0.12), 0 4px 16px rgba(43, 52, 62, 0.06)" }}>
+        <div style={{ height: 62, flexShrink: 0, display: "flex", alignItems: "end", padding: "0 20px", borderRadius: animation?.tabMove ? "20px 20px 0 0" : undefined, background: "#eceef0" }}>
           <div style={{ display: "flex", gap: 8, alignSelf: "center", width: 76, flexShrink: 0 }}>
             {[0, 1, 2].map((item) => <div key={item} style={{ width: 10, height: 10, borderRadius: "50%", background: "#c5cacf" }} />)}
           </div>
@@ -274,7 +274,7 @@ export const BrowserWindow = ({ scene, animation }: { scene: StoryScene; animati
         <div style={{ height: 74, flexShrink: 0, display: "flex", alignItems: "center", gap: 25, padding: "0 26px", borderBottom: "1px solid #edf0f2", background: "#fff" }}>
           <Icon><path d="M15 5l-7 7 7 7" /></Icon>
           <Icon><path d="M9 5l7 7-7 7" /></Icon>
-          <Icon><path d="M20 7v5h-5" /><path d="M19 12a7 7 0 1 1-2-5" /></Icon>
+          <Icon><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8M20 4v4h-4" /></Icon>
           <div style={{ height: 42, flex: 1, display: "flex", alignItems: "center", gap: 14, padding: "0 18px", borderRadius: 12, background: "#f3f5f6" }}>
             <div style={{ width: 13, height: 13, borderRadius: "50%", border: "2px solid #aeb5ba" }} />
             <Bar width={200} height={9} />
@@ -282,7 +282,7 @@ export const BrowserWindow = ({ scene, animation }: { scene: StoryScene; animati
           <IndexIcon color="#4285f4" size={28} />
           <Icon><circle cx="12" cy="5" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="12" cy="19" r="1" /></Icon>
         </div>
-        <div style={{ display: "flex", flex: 1, minHeight: 0, borderRadius: animation?.indexDrag ? "0 0 20px 20px" : undefined, overflow: animation?.indexDrag ? "hidden" : undefined }}>
+        <div style={{ display: "flex", flex: 1, minHeight: 0, borderRadius: animation?.tabMove ? "0 0 20px 20px" : undefined, overflow: animation?.tabMove ? "hidden" : undefined }}>
           {scene.sidePanel && <div style={{ width: animation?.panelWidth ?? 440, flexShrink: 0, display: "flex", overflow: "hidden", borderRight: "1px solid #dfe3e6" }}><div style={{ width: 440, flexShrink: 0, display: "flex" }}><IndexPage scene={scene} compact animation={animation} /></div></div>}
           {scene.indexTab && (!scene.sidePanel || scene.activeTab === scene.indexTab) ? <IndexPage scene={scene} animation={animation} /> :
             animation?.workPage ? <WorkPage {...animation.workPage} /> :

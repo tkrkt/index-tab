@@ -125,11 +125,15 @@ test("side panel follows the active browser tab and the selected list item", () 
   assert.deepEqual(getSidePanelState(1.7, tabs), { activeTab: "tab-1", indexTab: "blue" });
   assert.deepEqual(getSidePanelState(3.1, tabs), { activeTab: "tab-3", indexTab: "blue" });
   assert.ok(getChildren(tabs, "blue").some((tab) => tab.id === getSidePanelState(3.1, tabs).activeTab));
-  assert.deepEqual(getSidePanelEnding(3.55), { dragProgress: 0, dropped: false, logoOpacity: 0 });
+  assert.deepEqual(getSidePanelEnding(3.55), { dragProgress: 0, dropped: false, tabMoveProgress: 0, logoOpacity: 0 });
   assert.ok(getSidePanelEnding(4.05).dragProgress > 0);
   assert.equal(getSidePanelEnding(4.05).dropped, false);
   assert.equal(getSidePanelEnding(4.35).dropped, true);
-  assert.equal(getSidePanelEnding(4.65).logoOpacity, 0);
+  assert.equal(getSidePanelEnding(4.35).tabMoveProgress, 0);
+  assert.ok(getSidePanelEnding(4.675).tabMoveProgress > 0 && getSidePanelEnding(4.675).tabMoveProgress < 1);
+  assert.equal(getSidePanelEnding(5).tabMoveProgress, 1);
+  assert.equal(getSidePanelEnding(5).logoOpacity, 0);
+  assert.equal(getSidePanelEnding(5.48).logoOpacity, 1);
   const after = moveTabBefore(tabs, "tab-3", "yellow");
   assert.deepEqual(getSidePanelState(4.35, after), { activeTab: "tab-3", indexTab: "red" });
   assert.equal(getChildren(after, "red").at(-1).id, "tab-3");

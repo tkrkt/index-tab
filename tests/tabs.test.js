@@ -347,9 +347,11 @@ function createContextMenuFixture() {
   const buttons = specs.map(([context, action]) => {
     const button = createElement({ context, action });
     button.closest = () => button;
+    button.focus = () => { fixture.document.activeElement = button; };
     menu.appendChild(button);
     return button;
   });
+  menu.focus = () => { fixture.document.activeElement = menu; };
   fixture.elementsById.set("tabList", tabList);
   fixture.elementsById.set("indexTabBar", indexTabBar);
   fixture.elementsById.set("tabContextMenu", menu);
@@ -404,6 +406,34 @@ test("context menu respects the setting and only opens in lower blank space", ()
   assert.equal(f.open(f.item).prevented, false);
   assert.equal(f.open(f.indexItem).prevented, false);
   assert.equal(f.menu.hidden, true);
+});
+
+test("context menu starts without a focused item and supports arrow navigation", () => {
+  const f = createContextMenuFixture();
+  const press = (key) => {
+    const event = {
+      key, prevented: false,
+      preventDefault() { this.prevented = true; },
+      stopPropagation() {},
+    };
+    f.documentListeners.get("keydown")[0](event);
+    assert.equal(event.prevented, true);
+  };
+
+  for (const [target, context] of [[f.item, "tab"], [f.indexItem, "index"], [f.tabList, "blank"]]) {
+    f.open(target);
+    assert.equal(f.document.activeElement, f.menu);
+    const available = f.buttons.filter((button) => button.dataset.context === context && !button.disabled);
+    press("ArrowDown");
+    assert.equal(f.document.activeElement, available[0]);
+    press("ArrowUp");
+    assert.equal(f.document.activeElement, available[available.length - 1]);
+    f.open(target);
+    press("ArrowUp");
+    assert.equal(f.document.activeElement, available[available.length - 1]);
+    press("Escape");
+    assert.equal(f.menu.hidden, true);
+  }
 });
 
 test("index context menu matches dropdown actions except settings and the side panel", () => {
